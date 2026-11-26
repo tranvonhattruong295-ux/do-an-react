@@ -45,7 +45,7 @@ export default function Requests() {
 
   return (
     <div className="requests-module">
-      <div className="requests-module__form-col hr-card rounded-2xl p-6">
+      <div className="requests-module__form-col hr-card hr-panel">
         <h3 className="requests-module__title">Tạo Đơn Từ & Giải Trình Mới</h3>
         <p className="requests-module__desc">
           Đơn sau khi gửi sẽ chuyển đến Trưởng phòng duyệt. Nhân viên không được tự ý duyệt đơn của chính mình.
@@ -95,7 +95,7 @@ export default function Requests() {
         </form>
       </div>
 
-      <div className="requests-module__list-col hr-card rounded-2xl p-6">
+      <div className="requests-module__list-col hr-card hr-panel">
         <h3 className="requests-module__title">Trạng Thái Đơn Từ Cá Nhân Đã Gửi</h3>
         <p className="requests-module__desc">
           Dữ liệu đồng bộ trực tiếp với phòng Quản lý để đảm bảo bảng chấm công được đối soát kịp thời.
@@ -107,13 +107,13 @@ export default function Requests() {
               <div className="requests-module__item-info">
                 <div className="requests-module__item-top">
                   <span className="requests-module__item-code">{r.id}</span>
-                  <span className="font-bold text-slate-900">Nghỉ phép: {r.days} ngày</span>
-                  <span className="text-slate-500">• Ngày {r.date}</span>
+                  <span className="requests-module__item-title">Nghỉ phép: {r.days} ngày</span>
+                  <span className="requests-module__item-date">• Ngày {r.date}</span>
                 </div>
-                <div className="text-slate-600 mt-1">Lý do: "{r.reason}"</div>
+                <div className="requests-module__item-reason">Lý do: "{r.reason}"</div>
                 {r.approverNote && (
-                  <div className="text-emerald-700 font-medium text-[11px] mt-1">
-                    <i className="fa-solid fa-circle-check mr-1"></i>{r.approverNote}
+                  <div className="requests-module__item-note">
+                    <i className="fa-solid fa-circle-check"></i> {r.approverNote}
                   </div>
                 )}
               </div>
@@ -134,13 +134,13 @@ export default function Requests() {
               <div className="requests-module__item-info">
                 <div className="requests-module__item-top">
                   <span className="requests-module__item-code">{r.id}</span>
-                  <span className="font-bold text-slate-900">Điều chỉnh giờ vào: {r.requestedTime}</span>
-                  <span className="text-slate-500">• Ngày {r.date}</span>
+                  <span className="requests-module__item-title">Điều chỉnh giờ vào: {r.requestedTime}</span>
+                  <span className="requests-module__item-date">• Ngày {r.date}</span>
                 </div>
-                <div className="text-slate-600 mt-1">Giải trình: "{r.reason}"</div>
+                <div className="requests-module__item-reason">Giải trình: "{r.reason}"</div>
                 {r.approverNote && (
-                  <div className="text-emerald-700 font-medium text-[11px] mt-1">
-                    <i className="fa-solid fa-circle-check mr-1"></i>{r.approverNote}
+                  <div className="requests-module__item-note">
+                    <i className="fa-solid fa-circle-check"></i> {r.approverNote}
                   </div>
                 )}
               </div>

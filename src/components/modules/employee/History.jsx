@@ -2,7 +2,7 @@ import React from 'react';
 
 export default function History({ logs }) {
   return (
-    <div className="lg:col-span-6 hr-card rounded-2xl p-6 checkin-history">
+    <div className="hr-card checkin-history checkin-history__panel">
       <div className="checkin-history__header">
         <h3 className="checkin-history__title">Lịch sử Chấm công Cá nhân Gần đây</h3>
         <span className="checkin-history__counter">
@@ -14,7 +14,7 @@ export default function History({ logs }) {
         {logs.length > 0 ? (
           logs.map((log, idx) => (
             <div key={idx} className="checkin-history__item">
-              <div className="flex items-center gap-3">
+              <div className="checkin-history__item-left">
                 {log.snapshot ? (
                   <img src={log.snapshot} alt="Face Scan" className="checkin-history__thumb-img" />
                 ) : (

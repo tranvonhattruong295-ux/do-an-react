@@ -9,6 +9,7 @@ import {
   INITIAL_ADJUST_REQUESTS, 
   INITIAL_SYSTEM_LOGS 
 } from '../config/mockData';
+import { fetchAttendanceLogs, fetchEmployees, fetchFaceProfiles } from '../services/apiService';
 
 const AuthContext = createContext(null);
 
@@ -87,6 +88,63 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     localStorage.setItem('lotushr_users', JSON.stringify(users));
   }, [users]);
+
+  useEffect(() => {
+    const companyCode = (currentUser && currentUser.companyCode) || 'CT1';
+    let cancelled = false;
+
+    Promise.allSettled([
+      fetchEmployees(companyCode),
+      fetchFaceProfiles(companyCode),
+      fetchAttendanceLogs(companyCode)
+    ]).then(([empRes, faceRes, logRes]) => {
+      if (cancelled) return;
+
+      const faceMap = {};
+      if (faceRes.status === 'fulfilled' && Array.isArray(faceRes.value)) {
+        for (const item of faceRes.value) {
+          faceMap[item.empCode] = item;
+        }
+      }
+
+      if (empRes.status === 'fulfilled' && Array.isArray(empRes.value) && empRes.value.length > 0) {
+        setEmployees(prev => {
+          const prevMap = {};
+          for (const p of prev || []) prevMap[p.code] = p;
+          return empRes.value.map(e => {
+            const face = faceMap[e.code];
+            const old = prevMap[e.code];
+            return {
+              ...old,
+              ...e,
+              faceDescriptor: face ? face.descriptor : (old ? old.faceDescriptor : undefined),
+              faceSnapshot: face ? face.snapshotUrl : (old ? old.faceSnapshot : undefined),
+              faceEnrolled: Boolean(face || e.faceEnrolled)
+            };
+          });
+        });
+      }
+
+      if (logRes.status === 'fulfilled' && Array.isArray(logRes.value) && logRes.value.length > 0) {
+        setAttendanceLogs(logRes.value.map(l => ({
+          date: l.date,
+          empCode: l.empCode,
+          empName: l.empName,
+          dept: l.dept,
+          checkIn: l.checkIn,
+          checkOut: l.checkOut,
+          method: 'Khuôn mặt AI (Database)',
+          liveness: l.similarity ? `Khớp ${l.similarity}% • Đạt` : 'Hợp lệ',
+          status: l.status,
+          snapshot: l.snapshotUrl
+        })));
+      }
+    }).catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser?.companyCode]);
 
   const login = (roleKey, customName = null, customInfo = null) => {
     const profile = ROLES[roleKey] || ROLES.employee;

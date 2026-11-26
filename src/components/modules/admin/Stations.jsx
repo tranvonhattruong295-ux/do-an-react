@@ -13,7 +13,7 @@ export default function Stations() {
   };
 
   return (
-    <div className="hr-card rounded-2xl p-6 admin-stations">
+    <div className="hr-card hr-panel admin-stations">
       <div className="admin-stations__header">
         <h3 className="admin-stations__title">
           Cấu Hình Điểm Chấm Công AI & Thuật Toán Chống Giả Mạo
@@ -29,27 +29,27 @@ export default function Stations() {
           
           <label className="admin-stations__item-toggle">
             <div>
-              <div className="font-bold text-slate-800">Trạm Sảnh A (Cửa chính tầng 1)</div>
-              <div className="text-[11px] text-slate-400">IP: 192.168.1.101 • Camera AI HD</div>
+              <div className="admin-stations__item-title">Trạm Sảnh A (Cửa chính tầng 1)</div>
+              <div className="admin-stations__item-sub">IP: 192.168.1.101 • Camera AI HD</div>
             </div>
             <input 
               type="checkbox" 
               checked={stationA} 
               onChange={(e) => setStationA(e.target.checked)} 
-              className="w-4 h-4 text-blue-600 rounded"
+              className="admin-stations__checkbox"
             />
           </label>
 
           <label className="admin-stations__item-toggle">
             <div>
-              <div className="font-bold text-slate-800">Trạm Sảnh B (Cổng sau văn phòng)</div>
-              <div className="text-[11px] text-slate-400">IP: 192.168.1.102 • Camera AI 3D Liveness</div>
+              <div className="admin-stations__item-title">Trạm Sảnh B (Cổng sau văn phòng)</div>
+              <div className="admin-stations__item-sub">IP: 192.168.1.102 • Camera AI 3D Liveness</div>
             </div>
             <input 
               type="checkbox" 
               checked={stationB} 
               onChange={(e) => setStationB(e.target.checked)} 
-              className="w-4 h-4 text-blue-600 rounded"
+              className="admin-stations__checkbox"
             />
           </label>
         </div>
@@ -58,9 +58,9 @@ export default function Stations() {
           <div className="admin-stations__card-title">Thông số thuật toán & Dự phòng</div>
 
           <div>
-            <div className="flex justify-between font-semibold mb-1">
+            <div className="admin-stations__range-head">
               <span>Độ nhạy nhận diện khuôn mặt</span>
-              <span className="text-blue-600 font-bold">{sensitivity}%</span>
+              <span className="admin-stations__range-val">{sensitivity}%</span>
             </div>
             <input 
               type="range" 
@@ -69,21 +69,21 @@ export default function Stations() {
               step="0.1" 
               value={sensitivity}
               onChange={(e) => setSensitivity(Number(e.target.value))}
-              className="w-full accent-blue-600"
+              className="admin-stations__range-input"
             />
-            <div className="text-[11px] text-slate-400 mt-1">Độ chính xác càng cao thì khả năng từ chối giả mạo càng mạnh.</div>
+            <div className="admin-stations__range-hint">Độ chính xác càng cao thì khả năng từ chối giả mạo càng mạnh.</div>
           </div>
 
           <label className="admin-stations__item-toggle">
             <div>
-              <div className="font-bold text-slate-800">Cho phép chấm công dự phòng bằng QR</div>
-              <div className="text-[11px] text-slate-400">Kích hoạt khi camera bảo trì hoặc mất mạng</div>
+              <div className="admin-stations__item-title">Cho phép chấm công dự phòng bằng QR</div>
+              <div className="admin-stations__item-sub">Kích hoạt khi camera bảo trì hoặc mất mạng</div>
             </div>
             <input 
               type="checkbox" 
               checked={allowQr} 
               onChange={(e) => setAllowQr(e.target.checked)} 
-              className="w-4 h-4 text-blue-600 rounded"
+              className="admin-stations__checkbox"
             />
           </label>
         </div>

@@ -21,14 +21,53 @@ export default function Login() {
   const [errorMsg, setErrorMsg] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const performLogin = (acc, pass) => {
+  const performLogin = async (acc, pass) => {
     setErrorMsg('');
     setLoading(true);
 
-    setTimeout(() => {
-      const cleanAcc = (acc || '').trim().toLowerCase();
-      const rawCode = cleanAcc.endsWith('@lotushr.vn') ? cleanAcc.replace('@lotushr.vn', '') : cleanAcc;
+    const cleanAcc = (acc || '').trim().toLowerCase();
+    const rawCode = cleanAcc.endsWith('@lotushr.vn') ? cleanAcc.replace('@lotushr.vn', '') : cleanAcc;
 
+    try {
+      const response = await fetch('http://localhost:8000/api/auth/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          account: cleanAcc,
+          password: pass
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setErrorMsg(data.detail || 'Đăng nhập không thành công');
+        setLoading(false);
+        return;
+      }
+
+      login(
+        data.role,
+        data.user.name,
+        {
+          userName: data.user.name,
+          empCode: data.user.code,
+          dept: data.user.dept,
+          email: data.user.email
+        }
+      );
+
+      try {
+        localStorage.setItem('lotushr_token', data.token);
+      } catch {}
+
+      addToast('Đăng nhập thành công', data.message, 'emerald');
+      navigate('/workspace');
+      setLoading(false);
+      return;
+    } catch {
       const foundUser = users.find(u => 
         (u.email && u.email.toLowerCase() === cleanAcc) ||
         (u.code && u.code.toLowerCase() === cleanAcc) ||
@@ -83,7 +122,8 @@ export default function Login() {
 
       addToast('Đăng nhập thành công', `Chào mừng ${foundUser.name} quay lại hệ thống.`, 'emerald');
       navigate('/workspace');
-    }, 250);
+      setLoading(false);
+    }
   };
 
   const fillDemo = (demoItem) => {

@@ -16,7 +16,7 @@ export default function Logs() {
   };
 
   return (
-    <div className="hr-card rounded-2xl p-6 admin-logs">
+    <div className="hr-card hr-panel admin-logs">
       <div className="admin-logs__header">
         <div>
           <h3 className="admin-logs__title">Nhật Ký Kiểm Toán Hệ Thống & Sao Lưu Dữ Liệu</h3>
@@ -38,14 +38,14 @@ export default function Logs() {
         {systemLogs.map((l, idx) => (
           <div key={idx} className="admin-logs__item">
             <div className="admin-logs__icon-box">
-              <i className={l.event.includes('Cảnh báo') ? 'fa-solid fa-triangle-exclamation text-rose-600' : 'fa-solid fa-server text-blue-600'}></i>
+              <i className={l.event.includes('Cảnh báo') ? 'fa-solid fa-triangle-exclamation admin-logs__icon--alert' : 'fa-solid fa-server admin-logs__icon--info'}></i>
             </div>
-            <div className="flex-1">
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-slate-900">{l.actor}</span>
-                <span className="text-[11px] text-slate-400">• {l.time}</span>
+            <div className="admin-logs__item-body">
+              <div className="admin-logs__item-head">
+                <span className="admin-logs__actor">{l.actor}</span>
+                <span className="admin-logs__time">• {l.time}</span>
               </div>
-              <div className={`mt-0.5 leading-relaxed ${l.event.includes('Cảnh báo') ? 'text-rose-700 font-semibold' : 'text-slate-600'}`}>
+              <div className={`admin-logs__event ${l.event.includes('Cảnh báo') ? 'admin-logs__event--alert' : ''}`}>
                 {l.event}
               </div>
             </div>

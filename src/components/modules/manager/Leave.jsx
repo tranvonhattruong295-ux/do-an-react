@@ -19,7 +19,7 @@ export default function Leave() {
   };
 
   return (
-    <div className="hr-card rounded-2xl p-6 manager-card">
+    <div className="hr-card hr-panel manager-card">
       <div className="manager-card__header">
         <h3 className="manager-card__title">
           Danh Sách Đơn Xin Nghỉ Phép Cần Phê Duyệt ({currentUser?.dept})
@@ -32,24 +32,24 @@ export default function Leave() {
       <div className="manager-card__requests-list">
         {leaveRequests.map((req, idx) => (
           <div key={idx} className="manager-card__request-item">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">{req.id}</span>
-                <span className="font-bold text-slate-900 text-sm">{req.empName} ({req.empCode})</span>
-                <span className="text-slate-500">• {req.dept}</span>
+            <div className="manager-card__req-body">
+              <div className="manager-card__req-head">
+                <span className="manager-card__req-id manager-card__req-id--blue">{req.id}</span>
+                <span className="manager-card__req-name">{req.empName} ({req.empCode})</span>
+                <span className="manager-card__req-dept">• {req.dept}</span>
               </div>
-              <div className="text-slate-700 font-medium">
-                Xin nghỉ: <strong className="text-blue-700">{req.days} ngày</strong> vào ngày <strong>{req.date}</strong>
+              <div className="manager-card__req-meta">
+                Xin nghỉ: <strong className="manager-card__req-highlight">{req.days} ngày</strong> vào ngày <strong>{req.date}</strong>
               </div>
-              <div className="text-slate-500 italic">Lý do: "{req.reason}"</div>
+              <div className="manager-card__req-reason">Lý do: "{req.reason}"</div>
               {req.approverNote && (
-                <div className="text-emerald-700 font-medium text-[11px] pt-1">
-                  <i className="fa-solid fa-circle-check mr-1"></i>{req.approverNote}
+                <div className="manager-card__req-note">
+                  <i className="fa-solid fa-circle-check"></i> {req.approverNote}
                 </div>
               )}
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="manager-card__req-actions">
               {req.status === 'Chờ Quản lý duyệt' ? (
                 <>
                   <button 
@@ -70,10 +70,10 @@ export default function Leave() {
                   </button>
                 </>
               ) : (
-                <span className={`px-3 py-1.5 rounded-full font-bold border ${
+                <span className={`manager-card__status-pill ${
                   req.status === 'Đã phê duyệt' 
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200' 
-                    : 'bg-rose-50 text-rose-700 border-rose-200'
+                    ? 'manager-card__status-pill--approved' 
+                    : 'manager-card__status-pill--rejected'
                 }`}>
                   {req.status}
                 </span>

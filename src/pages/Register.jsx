@@ -35,7 +35,7 @@ export default function Register() {
     }
   };
 
-  const handleRegister = (e) => {
+  const handleRegister = async (e) => {
     e.preventDefault();
     setErrorMsg('');
 
@@ -63,7 +63,88 @@ export default function Register() {
 
     setLoading(true);
 
-    setTimeout(() => {
+    try {
+      const response = await fetch('http://localhost:8000/api/auth/register', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          companyCode: cleanCompanyCode,
+          name: name.trim(),
+          email: cleanEmail,
+          dept: dept,
+          title: title.trim() || 'Nhân viên chuyên trách',
+          password: password,
+          faceConsent: faceConsent
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setErrorMsg(data.detail || 'Đăng ký không thành công');
+        setLoading(false);
+        return;
+      }
+
+      const nextCode = data.employeeCode;
+
+      const newUser = {
+        email: cleanEmail,
+        code: nextCode,
+        name: name.trim(),
+        password: password,
+        dept: dept,
+        role: 'employee',
+        accountStatus: 'Chờ duyệt',
+        companyCode: cleanCompanyCode,
+        registeredAt: new Date().toLocaleDateString('vi-VN')
+      };
+
+      const newEmp = {
+        code: nextCode,
+        name: name.trim(),
+        dept: dept,
+        title: title.trim() || 'Nhân viên chuyên trách',
+        shift: 'Ca Hành chính (08:00 - 17:30)',
+        faceEnrolled: faceConsent,
+        role: 'employee',
+        accountStatus: 'Chờ duyệt',
+        companyCode: cleanCompanyCode,
+        email: cleanEmail,
+        registeredAt: new Date().toLocaleDateString('vi-VN')
+      };
+
+      setUsers(prev => {
+        const nextUsers = [...(Array.isArray(prev) ? prev : []), newUser];
+        try {
+          localStorage.setItem('lotushr_users', JSON.stringify(nextUsers));
+        } catch {}
+        return nextUsers;
+      });
+
+      setEmployees(prev => {
+        const nextEmps = [...(Array.isArray(prev) ? prev : []), newEmp];
+        try {
+          localStorage.setItem('lotushr_employees', JSON.stringify(nextEmps));
+        } catch {}
+        return nextEmps;
+      });
+
+      setRegisteredInfo({
+        name: name.trim(),
+        code: nextCode,
+        dept: dept,
+        email: cleanEmail,
+        companyCode: cleanCompanyCode
+      });
+
+      setLoading(false);
+      setSubmittedSuccess(true);
+      addToast('Đã gửi hồ sơ thành công', data.message || `Hồ sơ đã được chuyển đến HR công ty ${cleanCompanyCode} để phê duyệt.`, 'teal');
+      return;
+    } catch {
       const nvList = (employees || [])
         .filter(emp => emp && emp.code && emp.code.startsWith('NV'))
         .map(emp => parseInt(emp.code.replace('NV', ''), 10))
@@ -126,7 +207,7 @@ export default function Register() {
       setLoading(false);
       setSubmittedSuccess(true);
       addToast('Đã gửi hồ sơ thành công', `Hồ sơ đã được chuyển đến HR công ty ${cleanCompanyCode} để phê duyệt.`, 'teal');
-    }, 450);
+    }
   };
 
   const handleResetForm = () => {

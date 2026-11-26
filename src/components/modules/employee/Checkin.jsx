@@ -13,7 +13,7 @@ export default function Checkin() {
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <div className="checkin-layout">
       <Camera onCheckinSuccess={handleCheckinSuccess} />
       <History logs={myLogs} />
     </div>

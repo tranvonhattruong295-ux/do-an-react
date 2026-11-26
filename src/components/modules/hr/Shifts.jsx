@@ -17,7 +17,7 @@ export default function Shifts() {
 
   return (
     <div className="hr-shifts">
-      <div className="hr-shifts__form-col hr-card rounded-2xl p-6">
+      <div className="hr-shifts__form-col hr-card hr-panel">
         <h3 className="hr-shifts__title">Phân Lịch Ca Làm Việc Cho Nhân Sự</h3>
         <p className="hr-shifts__desc">
           Chỉ Bộ phận Nhân sự (HR) có thẩm quyền cấu hình ca làm việc để làm căn cứ chấm công cho camera FaceID.
@@ -61,7 +61,7 @@ export default function Shifts() {
         </div>
       </div>
 
-      <div className="hr-shifts__list-col hr-card rounded-2xl p-6">
+      <div className="hr-shifts__list-col hr-card hr-panel">
         <h3 className="hr-shifts__title">Danh Sách Ca Làm Việc Toàn Công Ty</h3>
         <div className="hr-shifts__list">
           {employees.map((e, idx) => (

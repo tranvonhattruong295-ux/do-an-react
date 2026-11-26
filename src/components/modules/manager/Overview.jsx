@@ -8,8 +8,8 @@ export default function Overview() {
   const deptLogs = attendanceLogs.filter(l => l.dept === currentUser?.dept);
 
   return (
-    <div className="space-y-6">
-      <div className="hr-card rounded-2xl p-6 manager-card">
+    <div className="hr-stack">
+      <div className="hr-card hr-panel manager-card">
         <div className="manager-card__header">
           <h3 className="manager-card__title">
             Dữ Liệu Nhân Sự & Chấm Công Thuộc: {currentUser?.dept}
@@ -40,33 +40,33 @@ export default function Overview() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
+        <div className="hr-table-wrap">
+          <table className="hr-table">
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 whitespace-nowrap">
-                <th className="py-3 px-4 font-semibold">Mã NV</th>
-                <th className="py-3 px-4 font-semibold">Họ và tên</th>
-                <th className="py-3 px-4 font-semibold">Chức danh</th>
-                <th className="py-3 px-4 font-semibold">Ca làm việc</th>
-                <th className="py-3 px-4 font-semibold">FaceID</th>
-                <th className="py-3 px-4 font-semibold">Trạng thái tài khoản</th>
+              <tr>
+                <th>Mã NV</th>
+                <th>Họ và tên</th>
+                <th>Chức danh</th>
+                <th>Ca làm việc</th>
+                <th>FaceID</th>
+                <th>Trạng thái tài khoản</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200/70">
+            <tbody>
               {deptMembers.map((e, idx) => (
-                <tr key={idx} className="hover:bg-slate-50/70">
-                  <td className="py-3 px-4 font-bold text-blue-600 whitespace-nowrap">{e.code}</td>
-                  <td className="py-3 px-4 font-bold text-slate-800 whitespace-nowrap">{e.name}</td>
-                  <td className="py-3 px-4 text-slate-600 whitespace-nowrap">{e.title}</td>
-                  <td className="py-3 px-4 text-slate-600 whitespace-nowrap">{e.shift}</td>
-                  <td className="py-3 px-4 whitespace-nowrap">
-                    <span className={`inline-flex items-center gap-1 font-semibold ${e.faceEnrolled ? 'text-emerald-600' : 'text-amber-600'}`}>
-                      <i className={`fa-solid ${e.faceEnrolled ? 'fa-circle-check text-emerald-500' : 'fa-circle-xmark text-amber-500'}`}></i>
+                <tr key={idx}>
+                  <td className="hr-table__code">{e.code}</td>
+                  <td className="hr-table__name">{e.name}</td>
+                  <td className="hr-table__text">{e.title}</td>
+                  <td className="hr-table__text">{e.shift}</td>
+                  <td>
+                    <span className={`manager-card__face-status ${e.faceEnrolled ? 'manager-card__face-status--active' : 'manager-card__face-status--empty'}`}>
+                      <i className={`fa-solid ${e.faceEnrolled ? 'fa-circle-check' : 'fa-circle-xmark'}`}></i>
                       <span>{e.faceEnrolled ? 'Đã kích hoạt' : 'Chưa có'}</span>
                     </span>
                   </td>
-                  <td className="py-3 px-4 whitespace-nowrap">
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  <td>
+                    <span className="hr-badge hr-badge--emerald">
                       {e.accountStatus}
                     </span>
                   </td>

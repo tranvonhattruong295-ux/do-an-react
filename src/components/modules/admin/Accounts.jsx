@@ -26,7 +26,7 @@ export default function Accounts() {
   };
 
   return (
-    <div className="hr-card rounded-2xl p-6 admin-accounts">
+    <div className="hr-card hr-panel admin-accounts">
       <div className="admin-accounts__header">
         <h3 className="admin-accounts__title">Quản Lý Tài Khoản & Phân Quyền Vai Trò (RBAC)</h3>
         <p className="admin-accounts__desc">
@@ -35,37 +35,37 @@ export default function Accounts() {
       </div>
 
       <div className="admin-accounts__banner">
-        <div className="flex items-center gap-2">
-          <i className="fa-solid fa-shield-halved text-amber-600"></i>
+        <div className="admin-accounts__banner-text">
+          <i className="fa-solid fa-shield-halved admin-accounts__shield-icon"></i>
           <span><strong>Chính sách hệ thống:</strong> Chỉ có duy nhất 1 Quản trị viên tối cao (AD001). Cán bộ đăng ký mới là Nhân viên, Admin có quyền nâng cấp lên Quản lý hoặc HR.</span>
         </div>
-        <span className="text-[11px] font-bold text-slate-500 bg-white px-2.5 py-1 rounded-lg border border-slate-200 shrink-0">Tổng: {employees.length} tài khoản</span>
+        <span className="admin-accounts__total">Tổng: {employees.length} tài khoản</span>
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse text-xs">
+      <div className="hr-table-wrap">
+        <table className="hr-table">
           <thead>
-            <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 whitespace-nowrap">
-              <th className="py-3 px-4 font-semibold">Mã NV</th>
-              <th className="py-3 px-4 font-semibold">Tên tài khoản</th>
-              <th className="py-3 px-4 font-semibold">Phòng ban</th>
-              <th className="py-3 px-4 font-semibold">Vai trò gán quyền</th>
-              <th className="py-3 px-4 font-semibold">Trạng thái</th>
+            <tr>
+              <th>Mã NV</th>
+              <th>Tên tài khoản</th>
+              <th>Phòng ban</th>
+              <th>Vai trò gán quyền</th>
+              <th>Trạng thái</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-200/70">
+          <tbody>
             {employees.map((e, idx) => (
-              <tr key={idx} className="hover:bg-slate-50/70">
-                <td className="py-3 px-4 font-bold text-amber-700 whitespace-nowrap">{e.code}</td>
-                <td className="py-3 px-4 whitespace-nowrap">
-                  <div className="font-bold text-slate-900">{e.name}</div>
-                  <div className="text-[11px] text-slate-400">{e.email}</div>
+              <tr key={idx}>
+                <td className="hr-table__code hr-table__code--amber">{e.code}</td>
+                <td>
+                  <div className="hr-table__name">{e.name}</div>
+                  <div className="hr-table__sub">{e.email}</div>
                 </td>
-                <td className="py-3 px-4 text-slate-600 whitespace-nowrap">{e.dept}</td>
-                <td className="py-3 px-4 whitespace-nowrap">
+                <td className="hr-table__text">{e.dept}</td>
+                <td>
                   {e.code === 'AD001' ? (
                     <span className="admin-accounts__crown-badge">
-                      <i className="fa-solid fa-crown text-amber-600"></i>
+                      <i className="fa-solid fa-crown admin-accounts__crown-icon"></i>
                       <span>4. Quản trị viên Tối cao (Duy nhất)</span>
                     </span>
                   ) : (
@@ -80,8 +80,8 @@ export default function Accounts() {
                     </select>
                   )}
                 </td>
-                <td className="py-3 px-4 whitespace-nowrap">
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <td>
+                  <span className="hr-badge hr-badge--emerald">
                     Hoạt động
                   </span>
                 </td>
