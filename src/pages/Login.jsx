@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import Logo from '../components/common/Logo';
 import Toast from '../components/common/Toast';
 import { useAuth } from '../context/AuthContext';
+import { API_BASE_URL } from '../services/apiService';
 
 const DEMO_ACCOUNTS = [
   { role: 'employee', label: '1. Nhân viên:', name: 'Nguyễn Văn An', code: 'NV001', email: 'an.nguyen@lotushr.vn', icon: 'fa-user' },
@@ -29,7 +30,7 @@ export default function Login() {
     const rawCode = cleanAcc.endsWith('@lotushr.vn') ? cleanAcc.replace('@lotushr.vn', '') : cleanAcc;
 
     try {
-      const response = await fetch('http://localhost:8000/api/auth/login', {
+      const response = await fetch(`${API_BASE_URL}/auth/login`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import Logo from '../components/common/Logo';
 import Toast from '../components/common/Toast';
 import { useAuth } from '../context/AuthContext';
+import { API_BASE_URL } from '../services/apiService';
 
 export default function Register() {
   const { users, setUsers, employees, setEmployees, addToast } = useAuth();
@@ -64,7 +65,7 @@ export default function Register() {
     setLoading(true);
 
     try {
-      const response = await fetch('http://localhost:8000/api/auth/register', {
+      const response = await fetch(`${API_BASE_URL}/auth/register`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
