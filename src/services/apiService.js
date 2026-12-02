@@ -9,7 +9,14 @@ async function requestJson(path, options = {}) {
     ...options
   });
   if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`);
+    let message = `HTTP ${response.status}`;
+    try {
+      const errData = await response.json();
+      if (errData && errData.detail) {
+        message = typeof errData.detail === 'string' ? errData.detail : message;
+      }
+    } catch {}
+    throw new Error(message);
   }
   return response.json();
 }
@@ -42,4 +49,11 @@ export function fetchAttendanceLogs(companyCode = 'CT1') {
 
 export function fetchRequests(companyCode = 'CT1') {
   return requestJson(`/requests?companyCode=${encodeURIComponent(companyCode)}`);
+}
+
+export function compareFaceForCheckin(payload) {
+  return requestJson('/face/compare', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
 }

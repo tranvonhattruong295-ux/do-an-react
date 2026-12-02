@@ -4364,6 +4364,19 @@
   font-weight: 600;
   color: #1d4ed8;
 }
+.scanner__enroll-preview {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin-left: 0.75rem;
+}
+.scanner__enroll-photo {
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 0.5rem;
+  object-fit: cover;
+  border: 2px solid #10b981;
+}
 .scanner__device-label {
   font-weight: 600;
   color: #334155;

@@ -1,42 +1,26 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useAuth } from '../../../context/AuthContext';
-import { 
-  loadFaceModels, 
-  getFaceDescriptor, 
-  detectFacesInRealtime, 
-  buildFaceMatcher, 
-  matchFaceDescriptor 
-} from '../../../services/faceService';
-import { enrollFaceProfile, recordFaceCheckin } from '../../../services/apiService';
+import { enrollFaceProfile, recordFaceCheckin, compareFaceForCheckin } from '../../../services/apiService';
 
 export default function Camera({ onCheckinSuccess }) {
   const { currentUser, employees, setEmployees, addToast } = useAuth();
 
   const [activeTab, setActiveTab] = useState('scan');
   const [isCameraOn, setIsCameraOn] = useState(false);
-  const [isAiLoaded, setIsAiLoaded] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
   const [isCapturingEnroll, setIsCapturingEnroll] = useState(false);
-  const [isFacePresent, setIsFacePresent] = useState(false);
   const [scanResult, setScanResult] = useState(null);
   const [cameraError, setCameraError] = useState('');
   const [devices, setDevices] = useState([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState('');
-  const [selectedTargetEmpCode, setSelectedTargetEmpCode] = useState(currentUser?.empCode || 'NV001');
 
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const streamRef = useRef(null);
-  const detectionTimerRef = useRef(null);
 
-  const targetEmp = (employees || []).find(e => e.code === selectedTargetEmpCode);
-  const enrolledCount = (employees || []).filter(e => e.faceDescriptor && Array.isArray(e.faceDescriptor)).length;
-
-  useEffect(() => {
-    loadFaceModels()
-      .then((ok) => setIsAiLoaded(Boolean(ok)))
-      .catch(() => setIsAiLoaded(false));
-  }, []);
+  const loggedInEmpCode = currentUser?.empCode;
+  const loggedInEmp = (employees || []).find(e => e.code === loggedInEmpCode);
+  const isUserFaceEnrolled = Boolean(loggedInEmp?.faceEnrolled || loggedInEmp?.faceSnapshot);
 
   const loadDevices = async () => {
     try {
@@ -61,7 +45,7 @@ export default function Camera({ onCheckinSuccess }) {
 
     const targetId = deviceIdToUse || selectedDeviceId;
     const constraints = {
-      video: targetId 
+      video: targetId
         ? { deviceId: { exact: targetId }, width: { ideal: 1280 }, height: { ideal: 720 } }
         : { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
       audio: false
@@ -86,10 +70,6 @@ export default function Camera({ onCheckinSuccess }) {
   };
 
   const stopCamera = useCallback(() => {
-    if (detectionTimerRef.current) {
-      clearInterval(detectionTimerRef.current);
-      detectionTimerRef.current = null;
-    }
     if (streamRef.current) {
       streamRef.current.getTracks().forEach(track => track.stop());
       streamRef.current = null;
@@ -98,7 +78,6 @@ export default function Camera({ onCheckinSuccess }) {
       videoRef.current.srcObject = null;
     }
     setIsCameraOn(false);
-    setIsFacePresent(false);
   }, []);
 
   const handleDeviceChange = (e) => {
@@ -128,45 +107,14 @@ export default function Camera({ onCheckinSuccess }) {
     return canvas.toDataURL('image/jpeg', 0.9);
   };
 
-  const runLiveDetection = useCallback(async () => {
-    if (!videoRef.current || !isCameraOn || !isAiLoaded || videoRef.current.paused || videoRef.current.ended) {
-      return;
-    }
-
-    try {
-      const det = await detectFacesInRealtime(videoRef.current);
-      setIsFacePresent(!!det);
-    } catch {
-      setIsFacePresent(false);
-    }
-  }, [isCameraOn, isAiLoaded]);
-
-  useEffect(() => {
-    if (isCameraOn && isAiLoaded) {
-      detectionTimerRef.current = setInterval(runLiveDetection, 300);
-    } else {
-      if (detectionTimerRef.current) {
-        clearInterval(detectionTimerRef.current);
-        detectionTimerRef.current = null;
-      }
-      setIsFacePresent(false);
-    }
-
-    return () => {
-      if (detectionTimerRef.current) {
-        clearInterval(detectionTimerRef.current);
-      }
-    };
-  }, [isCameraOn, isAiLoaded, runLiveDetection]);
-
   const handleCaptureAndEnroll = async () => {
     if (!isCameraOn) {
       addToast('Vui lòng bật Camera', 'Bạn cần bật webcam trước khi chụp ảnh đăng ký.', 'amber');
       return;
     }
 
-    if (!isAiLoaded) {
-      addToast('Mô hình AI đang nạp', 'Vui lòng chờ mô hình nhận diện nạp xong trong giây lát.', 'blue');
+    if (!loggedInEmpCode) {
+      addToast('Chưa đăng nhập', 'Vui lòng đăng nhập để đăng ký khuôn mặt.', 'rose');
       return;
     }
 
@@ -175,65 +123,56 @@ export default function Camera({ onCheckinSuccess }) {
 
     try {
       const capturedSnapshot = captureFrame();
-
-      const detection = await getFaceDescriptor(videoRef.current);
-
-      if (!detection) {
+      if (!capturedSnapshot) {
         setIsCapturingEnroll(false);
-        setScanResult({
-          type: 'error',
-          message: 'Không phát hiện khuôn mặt trong ảnh chụp! Vui lòng nhìn thẳng vào camera và nhấn chụp lại.'
-        });
-        addToast('Không thấy khuôn mặt', 'Vui lòng nhìn thẳng vào camera và bấm chụp lại.', 'amber');
+        setScanResult({ type: 'error', message: 'Không thể chụp ảnh từ camera. Vui lòng thử lại.' });
         return;
       }
 
-      const descriptorArray = Array.from(detection.descriptor);
-      const targetName = targetEmp ? targetEmp.name : 'Nhân sự';
+      const targetName = loggedInEmp?.name || currentUser?.name || 'Nhân sự';
+
+      await enrollFaceProfile({
+        empCode: loggedInEmpCode,
+        companyCode: loggedInEmp?.companyCode || currentUser?.companyCode || 'CT1',
+        snapshotBase64: capturedSnapshot,
+        reason: isUserFaceEnrolled ? 'THAY_DOI_NGOAI_HINH' : 'DANG_KY_MOI',
+        actorEmpCode: loggedInEmpCode,
+        deviceInfo: 'Web Camera'
+      });
 
       const updated = (employees || []).map(emp => {
-        if (emp.code === selectedTargetEmpCode) {
+        if (emp.code === loggedInEmpCode) {
           return {
             ...emp,
             faceEnrolled: true,
-            faceDescriptor: descriptorArray,
             faceSnapshot: capturedSnapshot,
             faceEnrolledAt: new Date().toLocaleDateString('vi-VN')
           };
         }
         return emp;
       });
-
       setEmployees(updated);
-      enrollFaceProfile({
-        empCode: selectedTargetEmpCode,
-        companyCode: (targetEmp && targetEmp.companyCode) || (currentUser && currentUser.companyCode) || 'CT1',
-        descriptor: descriptorArray,
-        snapshotUrl: capturedSnapshot,
-        modelName: 'face-api-tiny-v1',
-        livenessScore: detection.detection && detection.detection.score ? Number(detection.detection.score) : 0.98,
-        reason: targetEmp && targetEmp.faceEnrolled ? 'THAY_DOI_NGOAI_HINH' : 'DANG_KY_MOI',
-        actorEmpCode: (currentUser && currentUser.empCode) || selectedTargetEmpCode,
-        deviceInfo: 'Web Camera'
-      }).catch(() => {});
-      setIsCapturingEnroll(false);
 
+      setIsCapturingEnroll(false);
       setScanResult({
         type: 'enroll_success',
         empName: targetName,
-        empCode: selectedTargetEmpCode,
+        empCode: loggedInEmpCode,
         snapshot: capturedSnapshot,
-        message: `Đã chụp và lưu thành công ảnh khuôn mặt của ${targetName} (Mã ID: ${selectedTargetEmpCode}) vào hệ thống!`
+        message: 'Đã chụp, phân tích AI và lưu thành công khuôn mặt của bạn vào hệ thống!'
       });
 
-      addToast('Đăng ký thành công', `Đã lưu ảnh và vector khuôn mặt cho ID ${selectedTargetEmpCode}.`, 'emerald');
-    } catch {
+      addToast('Đăng ký thành công', 'Đã lưu ảnh và dữ liệu khuôn mặt cho tài khoản của bạn.', 'emerald');
+    } catch (err) {
       setIsCapturingEnroll(false);
-      setScanResult({
-        type: 'error',
-        message: 'Lỗi trong quá trình phân tích ảnh khuôn mặt. Vui lòng thử lại.'
-      });
-      addToast('Lỗi phân tích', 'Không thể hoàn tất đăng ký ảnh khuôn mặt.', 'rose');
+      let errMsg = 'Lỗi trong quá trình phân tích và lưu ảnh khuôn mặt. Vui lòng thử lại.';
+      if (err?.message === 'Failed to fetch') {
+        errMsg = 'Không kết nối được tới máy chủ nhận diện (Backend cổng 8000 chưa bật).';
+      } else if (err?.message && !err.message.startsWith('HTTP ')) {
+        errMsg = err.message;
+      }
+      setScanResult({ type: 'error', message: errMsg });
+      addToast('Lỗi đăng ký', errMsg, 'rose');
     }
   };
 
@@ -243,8 +182,9 @@ export default function Camera({ onCheckinSuccess }) {
       return;
     }
 
-    if (!isAiLoaded) {
-      addToast('Mô hình AI đang nạp', 'Vui lòng đợi giây lát để hệ thống khởi tạo AI.', 'blue');
+    const empCode = currentUser?.empCode;
+    if (!empCode) {
+      addToast('Chưa đăng nhập', 'Vui lòng đăng nhập để sử dụng chấm công khuôn mặt.', 'rose');
       return;
     }
 
@@ -253,90 +193,63 @@ export default function Camera({ onCheckinSuccess }) {
 
     try {
       const liveSnapshot = captureFrame();
-
-      const detection = await getFaceDescriptor(videoRef.current);
-
-      if (!detection) {
+      if (!liveSnapshot) {
         setIsScanning(false);
-        setScanResult({
-          type: 'error',
-          message: 'Không phát hiện khuôn mặt trên camera! Vui lòng nhìn thẳng vào ống kính và giữ yên đầu.'
-        });
-        addToast('Không thấy khuôn mặt', 'Vui lòng nhìn thẳng vào camera để đối chiếu.', 'amber');
+        setScanResult({ type: 'error', message: 'Không thể chụp ảnh từ camera. Vui lòng thử lại.' });
         return;
       }
 
-      const matcher = buildFaceMatcher(employees, 0.45);
+      const companyCode = (currentUser && currentUser.companyCode) || 'CT1';
 
-      if (!matcher) {
+      const result = await compareFaceForCheckin({
+        empCode,
+        companyCode,
+        liveImageBase64: liveSnapshot
+      });
+
+      if (!result.matched) {
         setIsScanning(false);
         setScanResult({
           type: 'error',
-          message: 'Chưa có thành viên nào đăng ký ảnh khuôn mặt! Vui lòng chuyển sang tab "Đăng Ký Khuôn Mặt" để chụp ảnh cho ID trước.'
+          message: `Khuôn mặt chưa khớp với ảnh đã đăng ký (Độ khớp: ${result.similarity?.toFixed(1) ?? 0}%). Vui lòng nhìn thẳng, giữ đủ ánh sáng giống lúc đăng ký rồi thử lại.`
         });
-        addToast('Chưa có ảnh đăng ký', 'Chưa có ai đăng ký ảnh khuôn mặt trong hệ thống.', 'amber');
+        addToast('Không khớp khuôn mặt', `Độ khớp ${result.similarity?.toFixed(1) ?? 0}% — dưới ngưỡng cho phép.`, 'rose');
         return;
       }
 
-      const match = matchFaceDescriptor(matcher, detection.descriptor);
+      const matchedEmp = (employees || []).find(e => e.code === empCode);
+      const st = matchedEmp?.accountStatus || 'Hoạt động';
 
-      if (!match || match.label === 'unknown') {
-        setIsScanning(false);
-        setScanResult({
-          type: 'error',
-          message: 'Khuôn mặt trên camera không trùng khớp với bất kỳ ảnh khuôn mặt nào đã đăng ký trong hệ thống!'
-        });
-        addToast('Từ chối điểm danh', 'Khuôn mặt lạ, chưa đăng ký trong hệ thống.', 'rose');
-        return;
-      }
-
-      const matchedEmp = (employees || []).find(e => e.code === match.label);
-      if (!matchedEmp) {
-        setIsScanning(false);
-        setScanResult({
-          type: 'error',
-          message: 'Không tìm thấy hồ sơ nhân sự tương ứng với ID nhận diện.'
-        });
-        return;
-      }
-
-      const st = matchedEmp.accountStatus || 'Hoạt động';
       if (st === 'Đã khóa (Chặn)' || st === 'Đã khóa' || st === 'Tạm khóa') {
         setIsScanning(false);
-        setScanResult({
-          type: 'error',
-          message: `Tài khoản ${matchedEmp.name} (Mã ID: ${matchedEmp.code}) đã bị BỘ PHẬN NHÂN SỰ KHÓA! Từ chối điểm danh.`
-        });
-        addToast('Bị chặn điểm danh', `Tài khoản ${matchedEmp.name} đã bị khóa.`, 'rose');
+        setScanResult({ type: 'error', message: `Tài khoản của bạn đã bị BỘ PHẬN NHÂN SỰ KHÓA! Từ chối điểm danh.` });
+        addToast('Bị chặn điểm danh', 'Tài khoản của bạn đã bị khóa.', 'rose');
         return;
       }
 
       if (st === 'Chờ duyệt') {
         setIsScanning(false);
-        setScanResult({
-          type: 'error',
-          message: `Tài khoản ${matchedEmp.name} (Mã ID: ${matchedEmp.code}) đang ở trạng thái CHỜ HR DUYỆT! Chưa thể điểm danh.`
-        });
-        addToast('Chờ duyệt', `Hồ sơ của ${matchedEmp.name} chưa được HR duyệt.`, 'amber');
+        setScanResult({ type: 'error', message: `Tài khoản của bạn đang CHỜ HR DUYỆT! Chưa thể điểm danh.` });
+        addToast('Chờ duyệt', 'Hồ sơ chưa được HR duyệt.', 'amber');
         return;
       }
 
-      const similarity = Math.max(92.5, Math.min(99.8, (1 - match.distance) * 100)).toFixed(1);
+      const similarity = result.similarity?.toFixed(1) ?? '95.0';
       const now = new Date();
       const timeStr = now.toLocaleTimeString('vi-VN');
       const dateStr = now.toLocaleDateString('vi-VN');
       const isLate = now.getHours() > 8 || (now.getHours() === 8 && now.getMinutes() > 15);
 
       const newLog = {
-        empCode: matchedEmp.code,
-        empName: matchedEmp.name,
-        dept: matchedEmp.dept,
+        empCode: empCode,
+        empName: result.empName || (matchedEmp?.name ?? empCode),
+        dept: matchedEmp?.dept ?? '',
         date: dateStr,
         checkIn: timeStr,
         checkOut: '--:--',
-        method: 'Khuôn mặt AI (Đối chiếu ID)',
+        method: 'Khuôn mặt (Đối chiếu 1:1)',
         liveness: `Khớp ${similarity}% • Đạt`,
-        status: isLate ? 'Đi muộn (AI)' : 'Đúng giờ (AI)',
+        status: isLate ? 'Đi muộn' : 'Đúng giờ',
         snapshot: liveSnapshot
       };
 
@@ -345,8 +258,8 @@ export default function Camera({ onCheckinSuccess }) {
       }
 
       recordFaceCheckin({
-        empCode: matchedEmp.code,
-        companyCode: matchedEmp.companyCode || (currentUser && currentUser.companyCode) || 'CT1',
+        empCode,
+        companyCode,
         stationCode: 'KIOSK_SANH_A',
         punchType: 'CHECK_IN',
         similarity: Number(similarity),
@@ -355,28 +268,30 @@ export default function Camera({ onCheckinSuccess }) {
       }).catch(() => {});
 
       setIsScanning(false);
-
       setScanResult({
         type: 'match_success',
-        empName: matchedEmp.name,
-        empCode: matchedEmp.code,
-        dept: matchedEmp.dept,
-        title: matchedEmp.title,
-        registeredPhoto: matchedEmp.faceSnapshot,
+        empName: result.empName || (matchedEmp?.name ?? empCode),
+        empCode: empCode,
+        dept: matchedEmp?.dept ?? '',
+        title: matchedEmp?.title ?? '',
+        registeredPhoto: result.registeredPhotoUrl || (matchedEmp?.faceSnapshot ?? null),
         livePhoto: liveSnapshot,
-        similarity: similarity,
+        similarity,
         time: timeStr,
         status: isLate ? 'Đi muộn' : 'Đúng giờ'
       });
 
-      addToast('Chấm công thành công', `Chào mừng ${matchedEmp.name} (${matchedEmp.code})! Độ khớp ảnh: ${similarity}%.`, 'emerald');
-    } catch {
+      addToast('Chấm công thành công', `Chào mừng ${result.empName || empCode}! Độ khớp: ${similarity}%.`, 'emerald');
+    } catch (err) {
       setIsScanning(false);
-      setScanResult({
-        type: 'error',
-        message: 'Lỗi trong quá trình đối chiếu khuôn mặt. Vui lòng thử lại.'
-      });
-      addToast('Lỗi đối chiếu', 'Không thể hoàn tất chấm công.', 'rose');
+      let errMsg = 'Lỗi trong quá trình đối chiếu khuôn mặt. Vui lòng thử lại.';
+      if (err?.message === 'Failed to fetch') {
+        errMsg = 'Không kết nối được tới máy chủ nhận diện (Backend cổng 8000 chưa bật).';
+      } else if (err?.message && !err.message.startsWith('HTTP ')) {
+        errMsg = err.message;
+      }
+      setScanResult({ type: 'error', message: errMsg });
+      addToast('Không thể chấm công', errMsg, 'rose');
     }
   };
 
@@ -384,15 +299,15 @@ export default function Camera({ onCheckinSuccess }) {
     <div className="hr-card scanner scanner__panel">
       <div className="scanner__header">
         <h3 className="scanner__title">
-          Hệ Thống Nhận Diện & Chấm Công Khuôn Mặt
+          Hệ Thống Nhận Diện &amp; Chấm Công Khuôn Mặt
         </h3>
         <div className="scanner__badges">
-          <span className={`scanner__badge ${isAiLoaded ? 'scanner__badge--enrolled' : 'scanner__badge--not-enrolled'}`}>
-            <i className={`fa-solid ${isAiLoaded ? 'fa-brain text-blue-600' : 'fa-spinner fa-spin text-amber-600'} mr-1`}></i>
-            <span>{isAiLoaded ? `AI Ready (${enrolledCount} ID đã có ảnh)` : 'Đang nạp AI...'}</span>
+          <span className={`scanner__badge ${isUserFaceEnrolled ? 'scanner__badge--enrolled' : 'scanner__badge--not-enrolled'}`}>
+            <i className={`fa-solid ${isUserFaceEnrolled ? 'fa-circle-check' : 'fa-circle-exclamation'} mr-1`}></i>
+            <span>{isUserFaceEnrolled ? 'Đã đăng ký khuôn mặt' : 'Chưa đăng ký khuôn mặt'}</span>
           </span>
           <span className="scanner__badge scanner__badge--live">
-            Chống giả mạo: Bật
+            Đối chiếu 1:1 theo tài khoản
           </span>
         </div>
       </div>
@@ -404,7 +319,7 @@ export default function Camera({ onCheckinSuccess }) {
           className={`scanner__tab-btn ${activeTab === 'scan' ? 'scanner__tab-btn--active' : ''}`}
         >
           <i className="fa-solid fa-camera"></i>
-          <span>1. Quét Điểm Danh (Đối Chiếu Ảnh ID)</span>
+          <span>1. Quét Điểm Danh</span>
         </button>
         <button
           type="button"
@@ -412,55 +327,22 @@ export default function Camera({ onCheckinSuccess }) {
           className={`scanner__tab-btn ${activeTab === 'enroll' ? 'scanner__tab-btn--active' : ''}`}
         >
           <i className="fa-solid fa-id-card"></i>
-          <span>2. Đăng Ký Chụp Ảnh Khuôn Mặt Theo ID ({enrolledCount}/{employees.length})</span>
+          <span>2. Đăng Ký Khuôn Mặt</span>
         </button>
       </div>
 
       {activeTab === 'scan' ? (
         <p className="scanner__desc">
-          Bật camera và nhấn "Quét Chấm Công". Hệ thống sẽ chụp ảnh trên camera và đối chiếu trực tiếp với bức ảnh gốc đã được đăng ký của đúng ID nhân viên.
+          Bật camera và nhấn &quot;Quét Chấm Công&quot;. Hệ thống sẽ chụp ảnh và đối chiếu trực tiếp với ảnh đã đăng ký của tài khoản đang đăng nhập.
         </p>
       ) : (
-        <div className="scanner__enroll-wrap">
-          <p className="scanner__desc">
-            Chọn ID nhân viên cần đăng ký, sau đó người đó đứng trước camera và bấm nút <strong>"Chụp Ảnh & Đăng Ký"</strong> bên dưới. Máy sẽ chụp lại ảnh, phân tích và gán ảnh vào ID đó trong hệ thống:
-          </p>
-
-          <div className="scanner__enroll-grid">
-            {employees.map(emp => {
-              const hasFace = emp.faceDescriptor && Array.isArray(emp.faceDescriptor) && emp.faceDescriptor.length > 0;
-              const isSelected = emp.code === selectedTargetEmpCode;
-              return (
-                <div
-                  key={emp.code}
-                  onClick={() => {
-                    setSelectedTargetEmpCode(emp.code);
-                    setScanResult(null);
-                  }}
-                  className={`scanner__member-card ${isSelected ? 'scanner__member-card--selected' : ''}`}
-                >
-                  <div className="scanner__member-top">
-                    <span className="scanner__member-card-code">Mã: {emp.code}</span>
-                    {emp.faceSnapshot ? (
-                      <img src={emp.faceSnapshot} alt={emp.name} className="scanner__face-thumb" />
-                    ) : (
-                      <i className="fa-solid fa-user-circle scanner__member-empty-icon"></i>
-                    )}
-                  </div>
-                  <div className="scanner__member-card-name">{emp.name}</div>
-                  <div className={`scanner__member-card-status ${hasFace ? 'scanner__member-card-status--enrolled' : 'scanner__member-card-status--empty'}`}>
-                    <i className={`fa-solid ${hasFace ? 'fa-circle-check' : 'fa-circle-exclamation'}`}></i>
-                    <span>{hasFace ? 'Đã có ảnh ID' : 'Chưa có ảnh'}</span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        <p className="scanner__desc">
+          Bật camera, nhìn thẳng vào khung hình và nhấn <strong>&quot;Chụp Ảnh &amp; Đăng Ký Khuôn Mặt&quot;</strong>. Hệ thống sẽ tự động lưu ảnh khuôn mặt cho tài khoản của bạn.
+        </p>
       )}
 
       <div className="scanner__viewport">
-        <video 
+        <video
           ref={(el) => {
             videoRef.current = el;
             if (el && streamRef.current && el.srcObject !== streamRef.current) {
@@ -468,9 +350,9 @@ export default function Camera({ onCheckinSuccess }) {
               el.play().catch(() => {});
             }
           }}
-          autoPlay 
-          playsInline 
-          muted 
+          autoPlay
+          playsInline
+          muted
           className={`scanner__video ${isCameraOn ? 'block' : 'hidden'}`}
           onLoadedMetadata={() => {
             if (videoRef.current) {
@@ -484,7 +366,7 @@ export default function Camera({ onCheckinSuccess }) {
             <div className="scan-bar-light"></div>
 
             <div className="scanner__reticle-wrap">
-              <div className={`scanner__reticle ${isFacePresent ? 'scanner__reticle--detected' : ''}`}>
+              <div className="scanner__reticle">
                 <span className="scanner__reticle-corner scanner__reticle-corner--tl"></span>
                 <span className="scanner__reticle-corner scanner__reticle-corner--tr"></span>
                 <span className="scanner__reticle-corner scanner__reticle-corner--bl"></span>
@@ -493,10 +375,8 @@ export default function Camera({ onCheckinSuccess }) {
             </div>
 
             <div className="scanner__live-indicator">
-              <span className={`scanner__live-dot ${isFacePresent ? 'bg-emerald-400' : 'bg-amber-400'}`}></span>
-              <span>
-                {isFacePresent ? 'Đã phát hiện khuôn mặt' : 'Đang tìm khuôn mặt...'}
-              </span>
+              <span className="scanner__live-dot scanner__live-dot--active"></span>
+              <span>Camera đang hoạt động</span>
             </div>
           </>
         ) : (
@@ -524,7 +404,7 @@ export default function Camera({ onCheckinSuccess }) {
           <div className="scanner__loading-overlay">
             <i className="fa-solid fa-spinner fa-spin scanner__loading-spinner"></i>
             <span className="scanner__loading-text">
-              {isCapturingEnroll ? 'Đang chụp ảnh & phân tích dữ liệu khuôn mặt cho ID...' : 'Đang chụp ảnh camera & đối chiếu với ảnh ID trong hệ thống...'}
+              {isCapturingEnroll ? 'Đang chụp ảnh & lưu vào hệ thống...' : 'Đang chụp ảnh & đối chiếu với ảnh ID đã đăng ký...'}
             </span>
           </div>
         )}
@@ -552,8 +432,8 @@ export default function Camera({ onCheckinSuccess }) {
         <div className="scanner__compare-box">
           <div className="scanner__compare-header">
             <span className="scanner__compare-title">
-              <i className="fa-solid fa-images text-blue-600"></i>
-              <span>Đối chiếu ảnh đăng ký của ID vs Ảnh camera thực tế:</span>
+              <i className="fa-solid fa-images scanner__icon--blue"></i>
+              <span>Đối chiếu ảnh đăng ký vs Ảnh camera thực tế:</span>
             </span>
             <span className="scanner__compare-badge">
               <i className="fa-solid fa-check-double mr-1"></i>
@@ -564,7 +444,7 @@ export default function Camera({ onCheckinSuccess }) {
           <div className="scanner__compare-grid">
             <div className="scanner__compare-col">
               <span className="scanner__compare-label">
-                <i className="fa-solid fa-database mr-1 text-blue-600"></i>
+                <i className="fa-solid fa-database mr-1 scanner__icon--blue"></i>
                 1. Ảnh Mẫu Đăng Ký (ID: {scanResult.empCode})
               </span>
               <div className="scanner__compare-img-wrap scanner__compare-img-wrap--matched">
@@ -580,7 +460,7 @@ export default function Camera({ onCheckinSuccess }) {
 
             <div className="scanner__compare-col">
               <span className="scanner__compare-label">
-                <i className="fa-solid fa-camera mr-1 text-emerald-600"></i>
+                <i className="fa-solid fa-camera mr-1 scanner__icon--green"></i>
                 2. Ảnh Thực Tế Quét Lúc Chấm Công
               </span>
               <div className="scanner__compare-img-wrap scanner__compare-img-wrap--matched">
@@ -597,23 +477,30 @@ export default function Camera({ onCheckinSuccess }) {
         </div>
       )}
 
-      {activeTab === 'enroll' && targetEmp && (
+      {activeTab === 'enroll' && (
         <div className="scanner__enroll-info">
-          <div className="scanner__enroll-row">
-            <strong>Đang chọn:</strong>
-            <span>{targetEmp.name} (Mã ID: <strong>{targetEmp.code}</strong>) &bull; {targetEmp.dept}</span>
-          </div>
           <div className="scanner__enroll-hint">
-            {targetEmp.faceSnapshot ? 'Đã có ảnh mẫu trong hệ thống (Bấm nút bên dưới để chụp đè)' : 'Chưa có ảnh trong hệ thống'}
+            {isUserFaceEnrolled
+              ? 'Tài khoản của bạn đã có ảnh mẫu trong hệ thống (Bấm nút bên dưới để chụp cập nhật lại).'
+              : 'Tài khoản của bạn chưa có ảnh khuôn mặt trong hệ thống.'}
           </div>
+          {isUserFaceEnrolled && loggedInEmp?.faceSnapshot && (
+            <div className="scanner__enroll-preview">
+              <img
+                src={loggedInEmp.faceSnapshot}
+                alt="Ảnh khuôn mặt đã đăng ký"
+                className="scanner__enroll-photo"
+              />
+            </div>
+          )}
         </div>
       )}
 
       {devices.length > 1 && (
         <div className="scanner__device-box">
           <label className="scanner__device-label">Thiết bị camera:</label>
-          <select 
-            value={selectedDeviceId} 
+          <select
+            value={selectedDeviceId}
             onChange={handleDeviceChange}
             className="scanner__device-select"
           >
@@ -628,7 +515,7 @@ export default function Camera({ onCheckinSuccess }) {
 
       {cameraError && (
         <div className="scanner__error-box">
-          <i className="fa-solid fa-triangle-exclamation mr-1.5"></i>
+          <i className="fa-solid fa-triangle-exclamation mr-1"></i>
           {cameraError}
         </div>
       )}
@@ -653,12 +540,11 @@ export default function Camera({ onCheckinSuccess }) {
               className="scanner__btn-primary scanner__btn-primary--enroll"
             >
               <i className="fa-solid fa-camera-retro"></i>
-              <span>Chụp Ảnh & Đăng Ký Khuôn Mặt Cho {targetEmp?.code || selectedTargetEmpCode}</span>
+              <span>Chụp Ảnh &amp; Đăng Ký Khuôn Mặt</span>
             </button>
           )}
-
         </div>
-          
+
         {isCameraOn && (
           <button
             type="button"
