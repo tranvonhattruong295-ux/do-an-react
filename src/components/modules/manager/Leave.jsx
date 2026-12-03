@@ -44,9 +44,6 @@ export default function Leave() {
         <h3 className="manager-card__title">
           Danh Sách Đơn Xin Nghỉ Phép Cần Phê Duyệt ({currentUser?.dept})
         </h3>
-        <p className="manager-card__desc">
-          Thẩm quyền dành riêng cho <strong>Người Quản lý</strong> ({currentUser?.userName}). Kết quả phê duyệt sẽ trả về ngay cho Nhân viên và HR.
-        </p>
       </div>
 
       <div className="manager-card__requests-list">

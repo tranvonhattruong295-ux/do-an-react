@@ -12,9 +12,6 @@ export default function Schedule() {
           <h3 className="employee-schedule__title">
             Lịch Phân Ca & Bảng Công Cá Nhân — {currentUser?.userName} ({currentUser?.empCode})
           </h3>
-          <p className="employee-schedule__desc">
-            Ca làm việc được phân công bởi Bộ phận Nhân sự: <strong>Ca Hành chính (08:00 - 17:30, Thứ 2 - Thứ 6)</strong>. Nhân viên chỉ có quyền xem.
-          </p>
         </div>
         <span className="employee-schedule__quota-tag">
           Quỹ phép năm còn lại: 10.5 ngày

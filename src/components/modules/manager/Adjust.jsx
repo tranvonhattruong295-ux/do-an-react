@@ -50,9 +50,6 @@ export default function Adjust() {
         <h3 className="manager-card__title">
           Danh Sách Duyệt Chấm Công Dự Phòng &amp; Điều Chỉnh Giờ Công
         </h3>
-        <p className="manager-card__desc">
-          Quản lý kiểm tra giờ ghi nhận, lý do và ảnh chụp tại nơi làm việc để xác nhận công hợp lệ cho nhân viên.
-        </p>
       </div>
 
       <div className="manager-card__requests-list">

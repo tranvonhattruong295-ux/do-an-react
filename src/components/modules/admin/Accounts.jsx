@@ -29,9 +29,6 @@ export default function Accounts() {
     <div className="hr-card hr-panel admin-accounts">
       <div className="admin-accounts__header">
         <h3 className="admin-accounts__title">Quản Lý Tài Khoản & Phân Quyền Vai Trò (RBAC)</h3>
-        <p className="admin-accounts__desc">
-          Quyền hạn độc quyền của Quản trị viên (Admin): Cấp phát thẩm quyền Quản lý, HR và Nhân viên cho nhân sự toàn công ty.
-        </p>
       </div>
 
       <div className="admin-accounts__banner">

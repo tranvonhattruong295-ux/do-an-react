@@ -18,9 +18,6 @@ export default function Stations() {
         <h3 className="admin-stations__title">
           Cấu Hình Điểm Chấm Công AI & Thuật Toán Chống Giả Mạo
         </h3>
-        <p className="admin-stations__desc">
-          Quản trị viên thiết lập thông số kỹ thuật cho mạng lưới camera FaceID, kích hoạt Liveness 3D và phương thức dự phòng.
-        </p>
       </div>
 
       <div className="admin-stations__grid">

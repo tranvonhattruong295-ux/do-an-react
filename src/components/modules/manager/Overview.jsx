@@ -14,9 +14,6 @@ export default function Overview() {
           <h3 className="manager-card__title">
             Dữ Liệu Nhân Sự & Chấm Công Thuộc: {currentUser?.dept}
           </h3>
-          <p className="manager-card__desc">
-            Người quản lý chỉ xem được nhân sự thuộc phòng ban mình phụ trách (Chế độ xem — việc thêm/xóa hồ sơ gốc thuộc về HR).
-          </p>
         </div>
 
         <div className="manager-card__stat-grid">

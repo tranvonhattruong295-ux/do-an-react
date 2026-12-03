@@ -94,16 +94,21 @@ export default function Requests() {
     <div className="requests-module">
       <div className="requests-module__form-col hr-card hr-panel">
         <h3 className="requests-module__title">Tạo Đơn Từ & Giải Trình Mới</h3>
-        <p className="requests-module__desc">
-          Đơn sau khi gửi sẽ chuyển đến Trưởng phòng duyệt. Nhân viên không được tự ý duyệt đơn của chính mình.
-        </p>
 
         <form onSubmit={handleSubmit} className="requests-module__form">
           <div className="requests-module__group">
             <label className="requests-module__label">Loại đề xuất</label>
             <select 
               value={requestType} 
-              onChange={(e) => setRequestType(e.target.value)}
+              onChange={(e) => {
+                const nextType = e.target.value;
+                setRequestType(nextType);
+                if (nextType === 'leave' && reason === 'Quên chấm công khi vào ca') {
+                  setReason('Xin nghỉ phép cá nhân 01 ngày');
+                } else if (nextType === 'adjust' && reason === 'Xin nghỉ phép cá nhân 01 ngày') {
+                  setReason('Quên chấm công khi vào ca');
+                }
+              }}
               className="requests-module__select"
             >
               <option value="leave">Đơn xin Nghỉ phép (Phép năm / Ốm)</option>
@@ -144,9 +149,6 @@ export default function Requests() {
 
       <div className="requests-module__list-col hr-card hr-panel">
         <h3 className="requests-module__title">Trạng Thái Đơn Từ Cá Nhân Đã Gửi</h3>
-        <p className="requests-module__desc">
-          Dữ liệu đồng bộ trực tiếp với phòng Quản lý để đảm bảo bảng chấm công được đối soát kịp thời.
-        </p>
 
         <div className="requests-module__card-list">
           {myLeaves.map((r, idx) => (

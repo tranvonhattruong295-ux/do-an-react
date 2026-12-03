@@ -20,9 +20,6 @@ export default function Logs() {
       <div className="admin-logs__header">
         <div>
           <h3 className="admin-logs__title">Nhật Ký Kiểm Toán Hệ Thống & Sao Lưu Dữ Liệu</h3>
-          <p className="admin-logs__desc">
-            Quản trị viên theo dõi cảnh báo an ninh thời gian thực và đảm bảo tính sẵn sàng của dữ liệu.
-          </p>
         </div>
         <button 
           type="button" 

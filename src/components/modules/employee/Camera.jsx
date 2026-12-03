@@ -460,16 +460,6 @@ export default function Camera({ onCheckinSuccess, onErrorLog, todayLog }) {
         </button>
       </div>
 
-      {activeTab === 'scan' ? (
-        <p className="scanner__desc">
-          Bật camera và nhấn &quot;Quét Chấm Công&quot;. Hệ thống sẽ chụp ảnh và đối chiếu trực tiếp với ảnh đã đăng ký của tài khoản đang đăng nhập.
-        </p>
-      ) : (
-        <p className="scanner__desc">
-          Bật camera, nhìn thẳng vào khung hình và nhấn <strong>&quot;Chụp Ảnh &amp; Đăng Ký Khuôn Mặt&quot;</strong>. Hệ thống sẽ tự động lưu ảnh khuôn mặt cho tài khoản của bạn.
-        </p>
-      )}
-
       <div className="scanner__viewport">
         <video
           ref={(el) => {

@@ -33,7 +33,13 @@ export function AuthProvider({ children }) {
 
   const [isLoggedIn, setIsLoggedIn] = useState(true);
   const [activeModuleId, setActiveModuleId] = useState(() => {
-    const defaultMod = MODULES.find(m => m.roles.includes(currentUser?.role || 'employee'));
+    const role = currentUser?.role || 'employee';
+    try {
+      const savedMod = sessionStorage.getItem('lotushr_active_module');
+      const found = MODULES.find(m => m.id === savedMod && m.roles.includes(role));
+      if (found) return found.id;
+    } catch {}
+    const defaultMod = MODULES.find(m => m.roles.includes(role));
     return defaultMod ? defaultMod.id : 'emp-face-checkin';
   });
 
@@ -70,6 +76,12 @@ export function AuthProvider({ children }) {
       sessionStorage.removeItem('lotushr_current_user');
     }
   }, [currentUser]);
+
+  useEffect(() => {
+    if (activeModuleId) {
+      sessionStorage.setItem('lotushr_active_module', activeModuleId);
+    }
+  }, [activeModuleId]);
 
   useEffect(() => {
     const companyCode = (currentUser && currentUser.companyCode) || 'CT1';
