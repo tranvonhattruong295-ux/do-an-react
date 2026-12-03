@@ -1,16 +1,32 @@
 import React from 'react';
 import { useAuth } from '../../../context/AuthContext';
+import { approveRequest } from '../../../services/apiService';
 
 export default function Leave() {
   const { currentUser, leaveRequests, setLeaveRequests, addToast } = useAuth();
 
-  const handleDecision = (id, newStatus) => {
+  const handleDecision = async (id, newStatus) => {
+    const action = newStatus === 'Đã phê duyệt' ? 'CHAP_THUAN' : 'TU_CHOI';
+    const noteText = `Duyệt bởi Trưởng phòng: ${currentUser?.userName}`;
+
+    try {
+      await approveRequest(
+        id,
+        {
+          approverEmpCode: currentUser?.empCode || 'QL003',
+          action,
+          note: noteText
+        },
+        currentUser?.companyCode || 'CT1'
+      );
+    } catch {}
+
     setLeaveRequests(prev => prev.map(req => {
       if (req.id === id) {
         return {
           ...req,
           status: newStatus,
-          approverNote: `Duyệt bởi Trưởng phòng: ${currentUser?.userName}`
+          approverNote: noteText
         };
       }
       return req;

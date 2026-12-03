@@ -1,45 +1,84 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../../context/AuthContext';
+import { createRequest } from '../../../services/apiService';
 
 export default function Requests() {
   const { currentUser, leaveRequests, setLeaveRequests, adjustRequests, setAdjustRequests, addToast } = useAuth();
   const [requestType, setRequestType] = useState('leave');
-  const [date, setDate] = useState('16/11/2026');
+  const [date, setDate] = useState(() => new Date().toLocaleDateString('vi-VN'));
   const [reason, setReason] = useState('Xin nghỉ phép cá nhân 01 ngày');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const myLeaves = leaveRequests.filter(r => r.empCode === currentUser?.empCode);
   const myAdjusts = adjustRequests.filter(r => r.empCode === currentUser?.empCode);
 
-  const handleSubmit = (e) => {
+  const toIsoDatePrefix = (inputDate) => {
+    const parts = String(inputDate || '').trim().split('/');
+    if (parts.length === 3) {
+      const [d, m, y] = parts;
+      return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+    }
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (requestType === 'leave') {
-      const newLeave = {
-        id: `NP-${100 + leaveRequests.length + 1}`,
+    if (!currentUser?.empCode) return;
+    setIsSubmitting(true);
+
+    const isoDay = toIsoDatePrefix(date);
+    const apiType = requestType === 'leave' ? 'NGHI_PHEP' : 'GIAI_TRINH';
+
+    try {
+      const created = await createRequest({
         empCode: currentUser.empCode,
-        empName: currentUser.userName,
-        dept: currentUser.dept,
-        date: date,
-        days: 1,
-        reason: reason,
-        status: 'Chờ Quản lý duyệt',
-        approverNote: ''
-      };
-      setLeaveRequests(prev => [newLeave, ...prev]);
-      addToast('Đã gửi đơn nghỉ phép', 'Đơn đã được chuyển đến Người quản lý phòng ban để phê duyệt.', 'emerald');
-    } else {
-      const newAdjust = {
-        id: `ĐC-${200 + adjustRequests.length + 1}`,
-        empCode: currentUser.empCode,
-        empName: currentUser.userName,
-        dept: currentUser.dept,
-        date: date,
-        requestedTime: '08:00:00',
-        reason: reason,
-        status: 'Chờ Quản lý duyệt',
-        approverNote: ''
-      };
-      setAdjustRequests(prev => [newAdjust, ...prev]);
-      addToast('Đã gửi giải trình công', 'Đơn xin điều chỉnh giờ công đã được gửi tới Quản lý.', 'emerald');
+        companyCode: currentUser.companyCode || 'CT1',
+        requestType: apiType,
+        startTime: `${isoDay}T08:00:00`,
+        endTime: `${isoDay}T17:30:00`,
+        reason: reason.trim()
+      });
+
+      if (requestType === 'leave') {
+        setLeaveRequests(prev => [
+          {
+            id: created.id,
+            empCode: created.empCode,
+            empName: created.empName,
+            dept: created.dept,
+            date,
+            days: 1,
+            reason: created.reason,
+            status: created.status || 'Chờ Quản lý duyệt',
+            approverNote: ''
+          },
+          ...prev
+        ]);
+        addToast('Đã gửi đơn nghỉ phép', 'Đơn đã được lưu và chuyển đến Người quản lý phê duyệt.', 'emerald');
+      } else {
+        setAdjustRequests(prev => [
+          {
+            id: created.id,
+            empCode: created.empCode,
+            empName: created.empName,
+            dept: created.dept,
+            date,
+            requestedTime: '08:00:00',
+            reason: created.reason,
+            attachmentUrl: null,
+            status: created.status || 'Chờ Quản lý duyệt',
+            approverNote: ''
+          },
+          ...prev
+        ]);
+        addToast('Đã gửi giải trình công', 'Đơn xin điều chỉnh giờ công đã được lưu và gửi tới Quản lý.', 'emerald');
+      }
+    } catch (err) {
+      addToast('Gửi đơn thất bại', err?.message || 'Không thể lưu đơn lên máy chủ.', 'rose');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 

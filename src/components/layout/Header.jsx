@@ -6,7 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { MODULES } from '../../config/modules';
 
 export default function Header() {
-  const { currentUser, activeModuleId, navigateModule, employees, adjustRequests } = useAuth();
+  const { currentUser, activeModuleId, navigateModule, employees, adjustRequests, leaveRequests } = useAuth();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const containerRef = useRef(null);
 
@@ -32,6 +32,10 @@ export default function Header() {
     ? (adjustRequests || []).filter(r => r.status === 'Chờ Quản lý duyệt').length
     : 0;
 
+  const pendingManagerLeaveCount = currentUser?.role === 'manager'
+    ? (leaveRequests || []).filter(r => r.status === 'Chờ Quản lý duyệt').length
+    : 0;
+
   return (
     <header className="header">
       <div className="header__left">
@@ -43,7 +47,11 @@ export default function Header() {
           const isActive = activeModuleId === m.id;
           const badgeCount = m.id === 'hr-profiles-depts'
             ? pendingHRCount
-            : (m.id === 'mgr-approve-adjust' ? pendingManagerAdjustCount : 0);
+            : m.id === 'mgr-approve-adjust'
+              ? pendingManagerAdjustCount
+              : m.id === 'mgr-approve-leave'
+                ? pendingManagerLeaveCount
+                : 0;
 
           return (
             <button

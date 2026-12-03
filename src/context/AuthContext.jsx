@@ -124,6 +124,31 @@ export function AuthProvider({ children }) {
       }
 
       if (reqRes.status === 'fulfilled' && Array.isArray(reqRes.value)) {
+        const mappedLeaves = reqRes.value
+          .filter(r => r.requestType === 'NGHI_PHEP')
+          .map(r => {
+            const dt = new Date(r.startTime);
+            const endDt = new Date(r.endTime);
+            const dateStr = isNaN(dt.getTime()) ? '' : dt.toLocaleDateString('vi-VN');
+            const days = (!isNaN(dt.getTime()) && !isNaN(endDt.getTime()))
+              ? Math.max(1, Math.round((endDt - dt) / (1000 * 60 * 60 * 24)) || 1)
+              : 1;
+            return {
+              id: r.id,
+              empCode: r.empCode,
+              empName: r.empName,
+              dept: r.dept,
+              date: dateStr,
+              days,
+              reason: r.reason,
+              approverNote: r.approverNote || '',
+              status: r.status
+            };
+          });
+        if (mappedLeaves.length > 0) {
+          setLeaveRequests(mappedLeaves);
+        }
+
         const mappedAdjust = reqRes.value
           .filter(r => r.requestType === 'GIAI_TRINH')
           .map(r => {
@@ -161,7 +186,7 @@ export function AuthProvider({ children }) {
       notified = JSON.parse(sessionStorage.getItem('lotushr_notified_adjust') || '{}');
     } catch {}
     let changed = false;
-    (adjustRequests || []).forEach(req => {
+    [...(adjustRequests || []), ...(leaveRequests || [])].forEach(req => {
       if (
         req.empCode === currentUser.empCode &&
         (req.status === 'Đã phê duyệt' || req.status === 'Từ chối') &&
@@ -169,16 +194,18 @@ export function AuthProvider({ children }) {
       ) {
         notified[req.id] = req.status;
         changed = true;
+        const isLeave = req.days !== undefined;
+        const label = isLeave ? 'Đơn xin nghỉ phép' : 'Yêu cầu chấm công dự phòng';
         if (req.status === 'Đã phê duyệt') {
           addToast(
-            'Quản lý đã duyệt chấm công',
-            `Yêu cầu chấm công dự phòng ngày ${req.date} lúc ${req.requestedTime} đã được Quản lý duyệt.`,
+            isLeave ? 'Quản lý đã duyệt đơn nghỉ phép' : 'Quản lý đã duyệt chấm công',
+            `${label} ngày ${req.date} đã được Quản lý duyệt.`,
             'emerald'
           );
         } else {
           addToast(
-            'Quản lý đã từ chối chấm công',
-            `Yêu cầu chấm công dự phòng ngày ${req.date} lúc ${req.requestedTime} đã bị từ chối.`,
+            isLeave ? 'Quản lý đã từ chối đơn nghỉ phép' : 'Quản lý đã từ chối chấm công',
+            `${label} ngày ${req.date} đã bị từ chối.`,
             'rose'
           );
         }
@@ -187,7 +214,7 @@ export function AuthProvider({ children }) {
     if (changed) {
       sessionStorage.setItem('lotushr_notified_adjust', JSON.stringify(notified));
     }
-  }, [currentUser?.empCode, currentUser?.role, adjustRequests]);
+  }, [currentUser?.empCode, currentUser?.role, adjustRequests, leaveRequests]);
 
   const login = (roleKey, customName = null, customInfo = null) => {
     const profile = ROLES[roleKey] || ROLES.employee;
