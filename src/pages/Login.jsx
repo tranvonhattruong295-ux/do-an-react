@@ -61,7 +61,7 @@ export default function Login() {
       );
 
       try {
-        localStorage.setItem('lotushr_token', data.token);
+        sessionStorage.setItem('lotushr_token', data.token);
       } catch {}
 
       addToast('Đăng nhập thành công', data.message, 'emerald');

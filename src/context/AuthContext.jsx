@@ -37,21 +37,8 @@ export function AuthProvider({ children }) {
     return defaultMod ? defaultMod.id : 'emp-face-checkin';
   });
 
-  const [employees, setEmployees] = useState(() => {
-    try {
-      const saved = localStorage.getItem('lotushr_employees');
-      if (saved) return JSON.parse(saved);
-    } catch {}
-    return DEFAULT_EMPLOYEES;
-  });
-
-  const [users, setUsers] = useState(() => {
-    try {
-      const saved = localStorage.getItem('lotushr_users');
-      if (saved) return JSON.parse(saved);
-    } catch {}
-    return DEFAULT_USERS;
-  });
+  const [employees, setEmployees] = useState(DEFAULT_EMPLOYEES);
+  const [users, setUsers] = useState(DEFAULT_USERS);
 
   const [attendanceLogs, setAttendanceLogs] = useState(INITIAL_ATTENDANCE_LOGS);
   const [leaveRequests, setLeaveRequests] = useState(INITIAL_LEAVE_REQUESTS);
@@ -83,14 +70,6 @@ export function AuthProvider({ children }) {
       sessionStorage.removeItem('lotushr_current_user');
     }
   }, [currentUser]);
-
-  useEffect(() => {
-    localStorage.setItem('lotushr_employees', JSON.stringify(employees));
-  }, [employees]);
-
-  useEffect(() => {
-    localStorage.setItem('lotushr_users', JSON.stringify(users));
-  }, [users]);
 
   useEffect(() => {
     const companyCode = (currentUser && currentUser.companyCode) || 'CT1';
@@ -179,7 +158,7 @@ export function AuthProvider({ children }) {
     if (!currentUser || currentUser.role !== 'employee') return;
     let notified = {};
     try {
-      notified = JSON.parse(localStorage.getItem('lotushr_notified_adjust') || '{}');
+      notified = JSON.parse(sessionStorage.getItem('lotushr_notified_adjust') || '{}');
     } catch {}
     let changed = false;
     (adjustRequests || []).forEach(req => {
@@ -206,7 +185,7 @@ export function AuthProvider({ children }) {
       }
     });
     if (changed) {
-      localStorage.setItem('lotushr_notified_adjust', JSON.stringify(notified));
+      sessionStorage.setItem('lotushr_notified_adjust', JSON.stringify(notified));
     }
   }, [currentUser?.empCode, currentUser?.role, adjustRequests]);
 

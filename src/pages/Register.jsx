@@ -117,21 +117,9 @@ export default function Register() {
         registeredAt: new Date().toLocaleDateString('vi-VN')
       };
 
-      setUsers(prev => {
-        const nextUsers = [...(Array.isArray(prev) ? prev : []), newUser];
-        try {
-          localStorage.setItem('lotushr_users', JSON.stringify(nextUsers));
-        } catch {}
-        return nextUsers;
-      });
+      setUsers(prev => [...(Array.isArray(prev) ? prev : []), newUser]);
 
-      setEmployees(prev => {
-        const nextEmps = [...(Array.isArray(prev) ? prev : []), newEmp];
-        try {
-          localStorage.setItem('lotushr_employees', JSON.stringify(nextEmps));
-        } catch {}
-        return nextEmps;
-      });
+      setEmployees(prev => [...(Array.isArray(prev) ? prev : []), newEmp]);
 
       setRegisteredInfo({
         name: name.trim(),
@@ -181,21 +169,9 @@ export default function Register() {
         registeredAt: new Date().toLocaleDateString('vi-VN')
       };
 
-      setUsers(prev => {
-        const nextUsers = [...(Array.isArray(prev) ? prev : []), newUser];
-        try {
-          localStorage.setItem('lotushr_users', JSON.stringify(nextUsers));
-        } catch {}
-        return nextUsers;
-      });
+      setUsers(prev => [...(Array.isArray(prev) ? prev : []), newUser]);
 
-      setEmployees(prev => {
-        const nextEmps = [...(Array.isArray(prev) ? prev : []), newEmp];
-        try {
-          localStorage.setItem('lotushr_employees', JSON.stringify(nextEmps));
-        } catch {}
-        return nextEmps;
-      });
+      setEmployees(prev => [...(Array.isArray(prev) ? prev : []), newEmp]);
 
       setRegisteredInfo({
         name: name.trim(),

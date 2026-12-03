@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../../context/AuthContext';
+import { updateEmployeeStatus, updateEmployeeProfile, deleteEmployeeProfile } from '../../../services/apiService';
 
 export default function Staff() {
   const { employees, setEmployees, users, setUsers, addToast } = useAuth();
@@ -46,11 +47,29 @@ export default function Staff() {
     }
   };
 
-  const handleSaveEdit = (e) => {
+  const handleSaveEdit = async (e) => {
     e.preventDefault();
     if (!editingEmp) return;
 
     const targetCode = editingEmp.code;
+    const companyCode = editCompanyCode.trim().toUpperCase() || 'CT1';
+
+    try {
+      await updateEmployeeProfile(
+        targetCode,
+        {
+          name: editName.trim(),
+          dept: editDept,
+          title: editTitle.trim(),
+          email: editEmail.trim().toLowerCase(),
+          accountStatus: editStatus
+        },
+        companyCode
+      );
+    } catch (err) {
+      addToast('Lỗi cập nhật hồ sơ', err?.message || 'Không thể lưu hồ sơ lên máy chủ.', 'rose');
+      return;
+    }
 
     const updatedEmployees = employees.map(emp => {
       if (emp.code === targetCode) {
@@ -60,7 +79,7 @@ export default function Staff() {
           dept: editDept,
           title: editTitle.trim(),
           email: editEmail.trim().toLowerCase(),
-          companyCode: editCompanyCode.trim().toUpperCase(),
+          companyCode,
           accountStatus: editStatus
         };
       }
@@ -74,7 +93,7 @@ export default function Staff() {
           name: editName.trim(),
           dept: editDept,
           email: editEmail.trim().toLowerCase(),
-          companyCode: editCompanyCode.trim().toUpperCase(),
+          companyCode,
           accountStatus: editStatus
         };
       }
@@ -84,11 +103,6 @@ export default function Staff() {
     setEmployees(updatedEmployees);
     setUsers(updatedUsers);
 
-    try {
-      localStorage.setItem('lotushr_employees', JSON.stringify(updatedEmployees));
-      localStorage.setItem('lotushr_users', JSON.stringify(updatedUsers));
-    } catch {}
-
     const statusMsg = editStatus === 'Đã khóa (Chặn)' 
       ? `Đã khóa/chặn tài khoản của ${editName.trim()} (${targetCode}). Nhân sự sẽ không thể đăng nhập hoặc điểm danh.`
       : `Đã cập nhật hồ sơ của ${editName.trim()} (${targetCode}).`;
@@ -97,7 +111,7 @@ export default function Staff() {
     setEditingEmp(null);
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
 
     if (deleteTarget.code === 'AD001') {
@@ -110,16 +124,19 @@ export default function Staff() {
     const targetEmail = (deleteTarget.email || '').toLowerCase();
     const targetName = deleteTarget.name;
 
+    try {
+      await deleteEmployeeProfile(targetCode, deleteTarget.companyCode || 'CT1');
+    } catch (err) {
+      addToast('Lỗi xóa nhân sự', err?.message || 'Không thể xóa hồ sơ trên máy chủ.', 'rose');
+      setDeleteTarget(null);
+      return;
+    }
+
     const nextEmps = employees.filter(e => e.code !== targetCode);
     const nextUsers = users.filter(u => u.code !== targetCode && (!targetEmail || (u.email || '').toLowerCase() !== targetEmail));
 
     setEmployees(nextEmps);
     setUsers(nextUsers);
-
-    try {
-      localStorage.setItem('lotushr_employees', JSON.stringify(nextEmps));
-      localStorage.setItem('lotushr_users', JSON.stringify(nextUsers));
-    } catch {}
 
     if (editingEmp?.code === targetCode) {
       setEditingEmp(null);
@@ -129,62 +146,40 @@ export default function Staff() {
     setDeleteTarget(null);
   };
 
-  const handleApprove = (targetEmp) => {
-    setEmployees(prev => {
-      const nextEmps = prev.map(e => {
-        if (e.code === targetEmp.code) {
-          return { ...e, accountStatus: 'Hoạt động' };
-        }
-        return e;
-      });
-      try {
-        localStorage.setItem('lotushr_employees', JSON.stringify(nextEmps));
-      } catch {}
-      return nextEmps;
-    });
+  const handleApprove = async (targetEmp) => {
+    try {
+      await updateEmployeeStatus(targetEmp.code, 'Hoạt động', targetEmp.companyCode || 'CT1');
+    } catch (err) {
+      addToast('Lỗi phê duyệt', err?.message || 'Không thể cập nhật trạng thái duyệt lên máy chủ.', 'rose');
+      return;
+    }
 
-    setUsers(prev => {
-      const nextUsers = prev.map(u => {
-        if (u.code === targetEmp.code || (u.email && u.email.toLowerCase() === (targetEmp.email || '').toLowerCase())) {
-          return { ...u, accountStatus: 'Hoạt động' };
-        }
-        return u;
-      });
-      try {
-        localStorage.setItem('lotushr_users', JSON.stringify(nextUsers));
-      } catch {}
-      return nextUsers;
-    });
+    setEmployees(prev => prev.map(e => (e.code === targetEmp.code ? { ...e, accountStatus: 'Hoạt động' } : e)));
+
+    setUsers(prev => prev.map(u => (
+      u.code === targetEmp.code || (u.email && u.email.toLowerCase() === (targetEmp.email || '').toLowerCase())
+        ? { ...u, accountStatus: 'Hoạt động' }
+        : u
+    )));
 
     addToast('HR đã duyệt thành công', `Đã phê duyệt cho ${targetEmp.name} (${targetEmp.code}) chính thức vào công ty ${targetEmp.companyCode || ''}.`, 'emerald');
   };
 
-  const handleReject = (targetEmp) => {
-    setEmployees(prev => {
-      const nextEmps = prev.map(e => {
-        if (e.code === targetEmp.code) {
-          return { ...e, accountStatus: 'Từ chối' };
-        }
-        return e;
-      });
-      try {
-        localStorage.setItem('lotushr_employees', JSON.stringify(nextEmps));
-      } catch {}
-      return nextEmps;
-    });
+  const handleReject = async (targetEmp) => {
+    try {
+      await updateEmployeeStatus(targetEmp.code, 'Từ chối', targetEmp.companyCode || 'CT1');
+    } catch (err) {
+      addToast('Lỗi từ chối', err?.message || 'Không thể cập nhật trạng thái từ chối lên máy chủ.', 'rose');
+      return;
+    }
 
-    setUsers(prev => {
-      const nextUsers = prev.map(u => {
-        if (u.code === targetEmp.code || (u.email && u.email.toLowerCase() === (targetEmp.email || '').toLowerCase())) {
-          return { ...u, accountStatus: 'Từ chối' };
-        }
-        return u;
-      });
-      try {
-        localStorage.setItem('lotushr_users', JSON.stringify(nextUsers));
-      } catch {}
-      return nextUsers;
-    });
+    setEmployees(prev => prev.map(e => (e.code === targetEmp.code ? { ...e, accountStatus: 'Từ chối' } : e)));
+
+    setUsers(prev => prev.map(u => (
+      u.code === targetEmp.code || (u.email && u.email.toLowerCase() === (targetEmp.email || '').toLowerCase())
+        ? { ...u, accountStatus: 'Từ chối' }
+        : u
+    )));
 
     addToast('HR đã từ chối', `Đã từ chối hồ sơ của ${targetEmp.name}.`, 'rose');
   };

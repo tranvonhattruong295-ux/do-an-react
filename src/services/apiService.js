@@ -25,6 +25,26 @@ export function fetchEmployees(companyCode = 'CT1') {
   return requestJson(`/employees?companyCode=${encodeURIComponent(companyCode)}`);
 }
 
+export function updateEmployeeStatus(empCode, accountStatus, companyCode = 'CT1') {
+  return requestJson(`/employees/${encodeURIComponent(empCode)}/status?companyCode=${encodeURIComponent(companyCode)}`, {
+    method: 'POST',
+    body: JSON.stringify({ accountStatus })
+  });
+}
+
+export function updateEmployeeProfile(empCode, payload, companyCode = 'CT1') {
+  return requestJson(`/employees/${encodeURIComponent(empCode)}?companyCode=${encodeURIComponent(companyCode)}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload)
+  });
+}
+
+export function deleteEmployeeProfile(empCode, companyCode = 'CT1') {
+  return requestJson(`/employees/${encodeURIComponent(empCode)}?companyCode=${encodeURIComponent(companyCode)}`, {
+    method: 'DELETE'
+  });
+}
+
 export function fetchFaceProfiles(companyCode = 'CT1') {
   return requestJson(`/face/profiles?companyCode=${encodeURIComponent(companyCode)}`);
 }
