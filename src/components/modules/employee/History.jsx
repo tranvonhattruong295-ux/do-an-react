@@ -1,6 +1,33 @@
 import React from 'react';
+import { useAuth } from '../../../context/AuthContext';
 
-export default function History({ logs }) {
+export default function History({ logs: propLogs }) {
+  const { currentUser, attendanceLogs, adjustRequests } = useAuth();
+
+  const empCode = currentUser?.empCode;
+  const directLogs = (attendanceLogs || []).filter(l => l.empCode === empCode);
+  const backupLogs = (adjustRequests || [])
+    .filter(r => r.empCode === empCode && r.attachmentUrl)
+    .map(r => {
+      let displayStatus = 'Đang chờ Quản lý duyệt';
+      if (r.status === 'Đã phê duyệt') displayStatus = 'Quản lý đã duyệt';
+      if (r.status === 'Từ chối') displayStatus = 'Quản lý từ chối';
+      return {
+        empCode: r.empCode,
+        empName: r.empName,
+        dept: r.dept,
+        date: r.date,
+        checkIn: r.requestedTime,
+        checkOut: '--:--',
+        method: 'Chấm công dự phòng',
+        liveness: r.reason,
+        status: displayStatus,
+        snapshot: r.attachmentUrl
+      };
+    });
+
+  const logs = propLogs || [...backupLogs, ...directLogs];
+
   return (
     <div className="hr-card checkin-history checkin-history__panel">
       <div className="checkin-history__header">

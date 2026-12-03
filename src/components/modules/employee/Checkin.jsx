@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useAuth } from '../../../context/AuthContext';
 import Camera from './Camera';
-import History from './History';
+import ErrorPanel from './ErrorPanel';
 
 export default function Checkin() {
-  const { currentUser, attendanceLogs, setAttendanceLogs, adjustRequests } = useAuth();
+  const { currentUser, attendanceLogs, setAttendanceLogs } = useAuth();
+  const [errorAlerts, setErrorAlerts] = useState([]);
 
   const empCode = currentUser?.empCode;
   const now = new Date();
@@ -12,28 +13,6 @@ export default function Checkin() {
 
   const directLogs = attendanceLogs.filter(l => l.empCode === empCode);
   const todayLog = directLogs.find(l => l.date === todayStr) || null;
-
-  const backupLogs = (adjustRequests || [])
-    .filter(r => r.empCode === empCode && r.attachmentUrl)
-    .map(r => {
-      let displayStatus = 'Đang chờ Quản lý duyệt';
-      if (r.status === 'Đã phê duyệt') displayStatus = 'Quản lý đã duyệt';
-      if (r.status === 'Từ chối') displayStatus = 'Quản lý từ chối';
-      return {
-        empCode: r.empCode,
-        empName: r.empName,
-        dept: r.dept,
-        date: r.date,
-        checkIn: r.requestedTime,
-        checkOut: '--:--',
-        method: 'Chấm công dự phòng',
-        liveness: r.reason,
-        status: displayStatus,
-        snapshot: r.attachmentUrl
-      };
-    });
-
-  const myLogs = [...backupLogs, ...directLogs];
 
   const handleCheckinSuccess = (savedLog) => {
     setAttendanceLogs(prev => {
@@ -47,10 +26,25 @@ export default function Checkin() {
     });
   };
 
+  const handleErrorLog = (title, message) => {
+    const time = new Date().toLocaleTimeString('vi-VN', { hour12: false });
+    setErrorAlerts(prev => [
+      { id: Date.now() + Math.random(), title, message, time },
+      ...prev
+    ]);
+  };
+
   return (
     <div className="checkin-layout">
-      <Camera onCheckinSuccess={handleCheckinSuccess} todayLog={todayLog} />
-      <History logs={myLogs} />
+      <Camera
+        onCheckinSuccess={handleCheckinSuccess}
+        onErrorLog={handleErrorLog}
+        todayLog={todayLog}
+      />
+      <ErrorPanel
+        alerts={errorAlerts}
+        onClear={() => setErrorAlerts([])}
+      />
     </div>
   );
 }

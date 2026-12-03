@@ -71,3 +71,17 @@ export function compareFaceForCheckin(payload) {
     body: JSON.stringify(payload)
   });
 }
+
+export async function exportAttendanceExcel(payload, companyCode = 'CT1') {
+  const response = await fetch(`${API_BASE_URL}/attendance/export?companyCode=${encodeURIComponent(companyCode)}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(payload)
+  });
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+  return response.blob();
+}

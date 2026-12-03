@@ -19,6 +19,15 @@ export const MODULES = [
     resultText: 'Trả về bảng công và lịch ca làm cá nhân'
   },
   {
+    id: 'emp-attendance-history',
+    title: 'Lịch sử Chấm công',
+    category: 'Nghiệp vụ Nhân viên',
+    icon: 'fa-clock-rotate-left',
+    roles: ['employee'],
+    desc: 'Nhân viên xem chi tiết các lượt chấm công khuôn mặt và chấm công dự phòng kèm trạng thái Quản lý duyệt.',
+    resultText: 'Hiển thị đầy đủ giờ vào, giờ ra và trạng thái duyệt'
+  },
+  {
     id: 'emp-submit-requests',
     title: 'Gửi đơn Nghỉ phép & Điều chỉnh công',
     category: 'Nghiệp vụ Nhân viên',

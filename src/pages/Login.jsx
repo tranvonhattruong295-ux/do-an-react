@@ -174,13 +174,10 @@ export default function Login() {
               <h1 className="auth-card__sidebar-title">
                 Hệ Thống Quản Trị Nhân Sự & Chấm Công Khuôn Mặt
               </h1>
-              <p className="auth-card__sidebar-desc">
-                Hệ thống tự động nhận diện thẩm quyền theo từng chức danh (Nhân viên, Quản lý, HR, Admin) để mở đúng các chức năng tương ứng.
-              </p>
             </div>
 
             <div className="auth-card__demo-section">
-              <div className="auth-card__demo-title">Chọn nhanh tài khoản mẫu (Click để vào ngay):</div>
+              <div className="auth-card__demo-title">Chọn nhanh tài khoản mẫu:</div>
               <div className="auth-card__demo-list">
                 {DEMO_ACCOUNTS.map(d => (
                   <button 

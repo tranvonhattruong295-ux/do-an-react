@@ -19,10 +19,6 @@ export default function Shifts() {
     <div className="hr-shifts">
       <div className="hr-shifts__form-col hr-card hr-panel">
         <h3 className="hr-shifts__title">Phân Lịch Ca Làm Việc Cho Nhân Sự</h3>
-        <p className="hr-shifts__desc">
-          Chỉ Bộ phận Nhân sự (HR) có thẩm quyền cấu hình ca làm việc để làm căn cứ chấm công cho camera FaceID.
-        </p>
-
         <div className="hr-shifts__form">
           <div className="hr-shifts__group">
             <label className="hr-shifts__label">Chọn nhân viên</label>

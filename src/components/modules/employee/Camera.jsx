@@ -2,14 +2,14 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useAuth } from '../../../context/AuthContext';
 import { enrollFaceProfile, recordFaceCheckin, compareFaceForCheckin, createRequest } from '../../../services/apiService';
 
-export default function Camera({ onCheckinSuccess, todayLog }) {
+export default function Camera({ onCheckinSuccess, onErrorLog, todayLog }) {
   const { currentUser, employees, setEmployees, setAdjustRequests, addToast } = useAuth();
 
   const hasCheckedInToday = Boolean(todayLog && todayLog.checkIn && todayLog.checkIn !== '--:--');
   const hasCheckedOutToday = Boolean(todayLog && todayLog.checkOut && todayLog.checkOut !== '--:--');
   const isCompletedToday = hasCheckedInToday && hasCheckedOutToday;
-  const currentPunchType = hasCheckedInToday ? 'CHECK_OUT' : 'CHECK_IN';
 
+  const [selectedPunchType, setSelectedPunchType] = useState(hasCheckedInToday ? 'CHECK_OUT' : 'CHECK_IN');
   const [activeTab, setActiveTab] = useState('scan');
   const [isCameraOn, setIsCameraOn] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
@@ -78,8 +78,10 @@ export default function Camera({ onCheckinSuccess, todayLog }) {
       await loadDevices();
       addToast('Camera đã bật', 'Máy ảnh đang phát trực tiếp. Vui lòng nhìn thẳng vào khung hình.', 'blue');
     } catch {
-      setCameraError('Không thể kết nối camera. Vui lòng cấp quyền truy cập webcam trên trình duyệt.');
+      const msg = 'Không thể kết nối camera. Vui lòng cấp quyền truy cập webcam trên trình duyệt.';
+      setCameraError(msg);
       addToast('Lỗi Camera', 'Vui lòng kiểm tra quyền truy cập webcam.', 'rose');
+      onErrorLog?.('Lỗi kết nối Camera', msg);
     }
   };
 
@@ -184,6 +186,12 @@ export default function Camera({ onCheckinSuccess, todayLog }) {
   };
 
   useEffect(() => {
+    if (hasCheckedInToday && !hasCheckedOutToday) {
+      setSelectedPunchType('CHECK_OUT');
+    }
+  }, [hasCheckedInToday, hasCheckedOutToday]);
+
+  useEffect(() => {
     loadDevices();
     return () => {
       stopCamera();
@@ -268,6 +276,7 @@ export default function Camera({ onCheckinSuccess, todayLog }) {
       }
       setScanResult({ type: 'error', message: errMsg });
       addToast('Lỗi đăng ký', errMsg, 'rose');
+      onErrorLog?.('Lỗi đăng ký khuôn mặt', errMsg);
     }
   };
 
@@ -284,7 +293,25 @@ export default function Camera({ onCheckinSuccess, todayLog }) {
     }
 
     if (isCompletedToday) {
-      addToast('Đã hoàn tất hôm nay', 'Bạn đã chấm công Vào ca và Ra ca hôm nay rồi.', 'emerald');
+      const doneMsg = 'Bạn đã hoàn tất chấm công Vào ca và Ra ca hôm nay rồi.';
+      addToast('Đã hoàn tất hôm nay', doneMsg, 'emerald');
+      onErrorLog?.('Thông báo chấm công', doneMsg);
+      return;
+    }
+
+    if (selectedPunchType === 'CHECK_IN' && hasCheckedInToday) {
+      const msg = `Hôm nay bạn đã chấm công Vào ca lúc ${todayLog.checkIn}. Vui lòng chọn Ra ca và quét lại khuôn mặt để kết thúc ca.`;
+      setScanResult({ type: 'error', message: msg });
+      addToast('Đã vào ca hôm nay', msg, 'amber');
+      onErrorLog?.('Đã chấm công Vào ca', msg);
+      return;
+    }
+
+    if (selectedPunchType === 'CHECK_OUT' && !hasCheckedInToday) {
+      const msg = 'Bạn chưa chấm công Vào ca hôm nay nên chưa thể chấm công Ra ca.';
+      setScanResult({ type: 'error', message: msg });
+      addToast('Chưa chấm công Vào ca', msg, 'amber');
+      onErrorLog?.('Chưa thể Ra ca', msg);
       return;
     }
 
@@ -309,11 +336,13 @@ export default function Camera({ onCheckinSuccess, todayLog }) {
 
       if (!result.matched) {
         setIsScanning(false);
+        const mismatchMsg = `Khuôn mặt chưa khớp với ảnh đã đăng ký (Độ khớp: ${result.similarity?.toFixed(1) ?? 0}%). Vui lòng nhìn thẳng, giữ đủ ánh sáng giống lúc đăng ký rồi thử lại.`;
         setScanResult({
           type: 'error',
-          message: `Khuôn mặt chưa khớp với ảnh đã đăng ký (Độ khớp: ${result.similarity?.toFixed(1) ?? 0}%). Vui lòng nhìn thẳng, giữ đủ ánh sáng giống lúc đăng ký rồi thử lại.`
+          message: mismatchMsg
         });
         addToast('Không khớp khuôn mặt', `Độ khớp ${result.similarity?.toFixed(1) ?? 0}% — dưới ngưỡng cho phép.`, 'rose');
+        onErrorLog?.('Không khớp khuôn mặt', mismatchMsg);
         return;
       }
 
@@ -339,7 +368,7 @@ export default function Camera({ onCheckinSuccess, todayLog }) {
         empCode,
         companyCode,
         stationCode: 'KIOSK_SANH_A',
-        punchType: currentPunchType,
+        punchType: selectedPunchType,
         similarity: Number(similarity),
         livenessScore: 99.0,
         snapshotUrl: liveSnapshot
@@ -372,12 +401,12 @@ export default function Camera({ onCheckinSuccess, todayLog }) {
         registeredPhoto: result.registeredPhotoUrl || (matchedEmp?.faceSnapshot ?? null),
         livePhoto: liveSnapshot,
         similarity,
-        time: currentPunchType === 'CHECK_OUT' ? formattedLog.checkOut : formattedLog.checkIn,
-        status: currentPunchType === 'CHECK_OUT' ? 'Đã Ra ca' : formattedLog.status
+        time: selectedPunchType === 'CHECK_OUT' ? formattedLog.checkOut : formattedLog.checkIn,
+        status: selectedPunchType === 'CHECK_OUT' ? 'Đã Ra ca' : formattedLog.status
       });
 
       addToast(
-        currentPunchType === 'CHECK_OUT' ? 'Chấm công Ra ca thành công' : 'Chấm công Vào ca thành công',
+        selectedPunchType === 'CHECK_OUT' ? 'Chấm công Ra ca thành công' : 'Chấm công Vào ca thành công',
         `Chào ${formattedLog.empName}! Độ khớp: ${similarity}%.`,
         'emerald'
       );
@@ -391,6 +420,7 @@ export default function Camera({ onCheckinSuccess, todayLog }) {
       }
       setScanResult({ type: 'error', message: errMsg });
       addToast('Không thể chấm công', errMsg, 'rose');
+      onErrorLog?.('Lỗi quét chấm công', errMsg);
     }
   };
 
@@ -595,6 +625,23 @@ export default function Camera({ onCheckinSuccess, todayLog }) {
         </div>
       )}
 
+      {activeTab === 'scan' && (
+        <div className="scanner__device-box">
+          <label className="scanner__device-label">Loại chấm công:</label>
+          <select
+            value={selectedPunchType}
+            onChange={(e) => {
+              setSelectedPunchType(e.target.value);
+              setScanResult(null);
+            }}
+            className="scanner__device-select"
+          >
+            <option value="CHECK_IN">Vào ca</option>
+            <option value="CHECK_OUT">Ra ca</option>
+          </select>
+        </div>
+      )}
+
       {devices.length > 1 && (
         <div className="scanner__device-box">
           <label className="scanner__device-label">Thiết bị camera:</label>
@@ -633,9 +680,9 @@ export default function Camera({ onCheckinSuccess, todayLog }) {
                 <span>
                   {isCompletedToday
                     ? 'Đã hoàn tất Vào & Ra ca hôm nay'
-                    : hasCheckedInToday
-                      ? 'Quét Chấm Công Ra Ca'
-                      : 'Quét Chấm Công Vào Ca'}
+                    : selectedPunchType === 'CHECK_OUT'
+                      ? 'Quét Khuôn Mặt Ra Ca'
+                      : 'Quét Khuôn Mặt Vào Ca'}
                 </span>
               </button>
               <button

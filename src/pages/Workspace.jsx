@@ -11,6 +11,7 @@ import LogoutModal from '../components/modals/LogoutModal';
 import Toast from '../components/common/Toast';
 
 import Checkin from '../components/modules/employee/Checkin';
+import History from '../components/modules/employee/History';
 import Schedule from '../components/modules/employee/Schedule';
 import Requests from '../components/modules/employee/Requests';
 
@@ -38,6 +39,8 @@ export default function Workspace() {
         return <Checkin />;
       case 'emp-my-schedule-attendance':
         return <Schedule />;
+      case 'emp-attendance-history':
+        return <History />;
       case 'emp-submit-requests':
         return <Requests />;
 

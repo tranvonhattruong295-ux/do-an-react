@@ -121,9 +121,9 @@ export function AuthProvider({ children }) {
             return {
               ...old,
               ...e,
-              faceDescriptor: face ? face.descriptor : (old ? old.faceDescriptor : undefined),
-              faceSnapshot: face ? face.snapshotUrl : (old ? old.faceSnapshot : undefined),
-              faceEnrolled: Boolean(face || e.faceEnrolled)
+              faceDescriptor: face ? face.descriptor : (faceRes.status === 'fulfilled' ? null : (old ? old.faceDescriptor : undefined)),
+              faceSnapshot: face ? face.snapshotUrl : (faceRes.status === 'fulfilled' ? null : (old ? old.faceSnapshot : undefined)),
+              faceEnrolled: faceRes.status === 'fulfilled' ? Boolean(face) : Boolean(face || e.faceEnrolled)
             };
           });
         });

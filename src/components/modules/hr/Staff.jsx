@@ -193,10 +193,8 @@ export default function Staff() {
     <div className="staff">
       <div className="staff__header">
         <div className="staff__title-group">
-          <h3 className="staff__title">Quản Lý Hồ Sơ Nhân Sự & Phê Duyệt Gia Nhập Công Ty</h3>
-          <p className="staff__desc">
-            Thẩm quyền thuộc về Bộ phận Nhân sự (HR): Duyệt hồ sơ, chỉnh sửa thông tin, khóa chặn tài khoản nghỉ việc và xóa nhân sự.
-          </p>
+          <h3 className="staff__title">Quản Lý Hồ Sơ Nhân Sự & Phê Duyệt Công Ty</h3>
+          
         </div>
         <button 
           type="button" 
