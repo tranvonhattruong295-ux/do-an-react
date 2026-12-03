@@ -1,9 +1,13 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useAuth } from '../../../context/AuthContext';
 import { approveRequest } from '../../../services/apiService';
 
 export default function Leave() {
-  const { currentUser, leaveRequests, setLeaveRequests, addToast } = useAuth();
+  const { currentUser, leaveRequests, setLeaveRequests, syncRequestsFromDb, addToast } = useAuth();
+
+  useEffect(() => {
+    syncRequestsFromDb();
+  }, []);
 
   const handleDecision = async (id, newStatus) => {
     const action = newStatus === 'Đã phê duyệt' ? 'CHAP_THUAN' : 'TU_CHOI';

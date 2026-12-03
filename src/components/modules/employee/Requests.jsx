@@ -1,22 +1,30 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../../context/AuthContext';
 import { createRequest } from '../../../services/apiService';
 
 export default function Requests() {
-  const { currentUser, leaveRequests, setLeaveRequests, adjustRequests, setAdjustRequests, addToast } = useAuth();
+  const { currentUser, leaveRequests, setLeaveRequests, adjustRequests, setAdjustRequests, syncRequestsFromDb, addToast } = useAuth();
   const [requestType, setRequestType] = useState('leave');
   const [date, setDate] = useState(() => new Date().toLocaleDateString('vi-VN'));
   const [reason, setReason] = useState('Xin nghỉ phép cá nhân 01 ngày');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  useEffect(() => {
+    syncRequestsFromDb();
+  }, []);
+
   const myLeaves = leaveRequests.filter(r => r.empCode === currentUser?.empCode);
   const myAdjusts = adjustRequests.filter(r => r.empCode === currentUser?.empCode);
 
   const toIsoDatePrefix = (inputDate) => {
-    const parts = String(inputDate || '').trim().split('/');
+    const clean = String(inputDate || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(clean)) return clean;
+    const parts = clean.split(/[/\-.]/);
     if (parts.length === 3) {
       const [d, m, y] = parts;
-      return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+      if (y.length === 4) {
+        return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+      }
     }
     const now = new Date();
     const pad = (n) => String(n).padStart(2, '0');

@@ -1,10 +1,14 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../../context/AuthContext';
 import { approveRequest } from '../../../services/apiService';
 
 export default function Adjust() {
-  const { currentUser, adjustRequests, setAdjustRequests, addToast } = useAuth();
+  const { currentUser, adjustRequests, setAdjustRequests, syncRequestsFromDb, addToast } = useAuth();
   const [previewPhoto, setPreviewPhoto] = useState(null);
+
+  useEffect(() => {
+    syncRequestsFromDb();
+  }, []);
 
   const handleDecision = async (id, newStatus) => {
     const action = newStatus === 'Đã phê duyệt' ? 'CHAP_THUAN' : 'TU_CHOI';

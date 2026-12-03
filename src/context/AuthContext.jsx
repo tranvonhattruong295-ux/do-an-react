@@ -179,6 +179,57 @@ export function AuthProvider({ children }) {
     };
   }, [currentUser?.companyCode]);
 
+  const syncRequestsFromDb = async (companyCode = (currentUser && currentUser.companyCode) || 'CT1') => {
+    try {
+      const list = await fetchRequests(companyCode);
+      if (!Array.isArray(list)) return;
+
+      const mappedLeaves = list
+        .filter(r => r.requestType === 'NGHI_PHEP')
+        .map(r => {
+          const dt = new Date(r.startTime);
+          const endDt = new Date(r.endTime);
+          const dateStr = isNaN(dt.getTime()) ? '' : dt.toLocaleDateString('vi-VN');
+          const days = (!isNaN(dt.getTime()) && !isNaN(endDt.getTime()))
+            ? Math.max(1, Math.round((endDt - dt) / (1000 * 60 * 60 * 24)) || 1)
+            : 1;
+          return {
+            id: r.id,
+            empCode: r.empCode,
+            empName: r.empName,
+            dept: r.dept,
+            date: dateStr,
+            days,
+            reason: r.reason,
+            approverNote: r.approverNote || '',
+            status: r.status
+          };
+        });
+      setLeaveRequests(mappedLeaves);
+
+      const mappedAdjust = list
+        .filter(r => r.requestType === 'GIAI_TRINH')
+        .map(r => {
+          const dt = new Date(r.startTime);
+          const dateStr = isNaN(dt.getTime()) ? '' : dt.toLocaleDateString('vi-VN');
+          const timeStr = isNaN(dt.getTime()) ? '' : dt.toLocaleTimeString('vi-VN', { hour12: false });
+          return {
+            id: r.id,
+            empCode: r.empCode,
+            empName: r.empName,
+            dept: r.dept,
+            date: dateStr,
+            requestedTime: timeStr,
+            reason: r.reason,
+            attachmentUrl: r.attachmentUrl || null,
+            approverNote: r.approverNote || '',
+            status: r.status
+          };
+        });
+      setAdjustRequests(mappedAdjust);
+    } catch {}
+  };
+
   useEffect(() => {
     if (!currentUser || currentUser.role !== 'employee') return;
     let notified = {};
@@ -276,6 +327,7 @@ export function AuthProvider({ children }) {
       setLeaveRequests,
       adjustRequests,
       setAdjustRequests,
+      syncRequestsFromDb,
       systemLogs,
       setSystemLogs,
       timesheetLocked,
