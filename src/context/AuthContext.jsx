@@ -9,7 +9,7 @@ import {
   INITIAL_ADJUST_REQUESTS, 
   INITIAL_SYSTEM_LOGS 
 } from '../config/mockData';
-import { fetchAttendanceLogs, fetchEmployees, fetchFaceProfiles } from '../services/apiService';
+import { fetchAttendanceLogs, fetchEmployees, fetchFaceProfiles, fetchRequests } from '../services/apiService';
 
 const AuthContext = createContext(null);
 
@@ -17,7 +17,7 @@ export function AuthProvider({ children }) {
 
   const [currentUser, setCurrentUser] = useState(() => {
     try {
-      const saved = localStorage.getItem('lotushr_current_user');
+      const saved = sessionStorage.getItem('lotushr_current_user');
       if (saved) return JSON.parse(saved);
     } catch {}
 
@@ -32,7 +32,10 @@ export function AuthProvider({ children }) {
   });
 
   const [isLoggedIn, setIsLoggedIn] = useState(true);
-  const [activeModuleId, setActiveModuleId] = useState('emp-face-checkin');
+  const [activeModuleId, setActiveModuleId] = useState(() => {
+    const defaultMod = MODULES.find(m => m.roles.includes(currentUser?.role || 'employee'));
+    return defaultMod ? defaultMod.id : 'emp-face-checkin';
+  });
 
   const [employees, setEmployees] = useState(() => {
     try {
@@ -75,9 +78,9 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     if (currentUser) {
-      localStorage.setItem('lotushr_current_user', JSON.stringify(currentUser));
+      sessionStorage.setItem('lotushr_current_user', JSON.stringify(currentUser));
     } else {
-      localStorage.removeItem('lotushr_current_user');
+      sessionStorage.removeItem('lotushr_current_user');
     }
   }, [currentUser]);
 
@@ -96,8 +99,9 @@ export function AuthProvider({ children }) {
     Promise.allSettled([
       fetchEmployees(companyCode),
       fetchFaceProfiles(companyCode),
-      fetchAttendanceLogs(companyCode)
-    ]).then(([empRes, faceRes, logRes]) => {
+      fetchAttendanceLogs(companyCode),
+      fetchRequests(companyCode)
+    ]).then(([empRes, faceRes, logRes, reqRes]) => {
       if (cancelled) return;
 
       const faceMap = {};
@@ -133,11 +137,36 @@ export function AuthProvider({ children }) {
           dept: l.dept,
           checkIn: l.checkIn,
           checkOut: l.checkOut,
-          method: 'Khuôn mặt AI (Database)',
+          method: 'Khuôn mặt AI',
           liveness: l.similarity ? `Khớp ${l.similarity}% • Đạt` : 'Hợp lệ',
           status: l.status,
           snapshot: l.snapshotUrl
         })));
+      }
+
+      if (reqRes.status === 'fulfilled' && Array.isArray(reqRes.value)) {
+        const mappedAdjust = reqRes.value
+          .filter(r => r.requestType === 'GIAI_TRINH')
+          .map(r => {
+            const dt = new Date(r.startTime);
+            const dateStr = isNaN(dt.getTime()) ? '' : dt.toLocaleDateString('vi-VN');
+            const timeStr = isNaN(dt.getTime()) ? '' : dt.toLocaleTimeString('vi-VN', { hour12: false });
+            return {
+              id: r.id,
+              empCode: r.empCode,
+              empName: r.empName,
+              dept: r.dept,
+              date: dateStr,
+              requestedTime: timeStr,
+              reason: r.reason,
+              attachmentUrl: r.attachmentUrl || null,
+              approverNote: r.approverNote || '',
+              status: r.status
+            };
+          });
+        if (mappedAdjust.length > 0) {
+          setAdjustRequests(mappedAdjust);
+        }
       }
     }).catch(() => {});
 
@@ -145,6 +174,41 @@ export function AuthProvider({ children }) {
       cancelled = true;
     };
   }, [currentUser?.companyCode]);
+
+  useEffect(() => {
+    if (!currentUser || currentUser.role !== 'employee') return;
+    let notified = {};
+    try {
+      notified = JSON.parse(localStorage.getItem('lotushr_notified_adjust') || '{}');
+    } catch {}
+    let changed = false;
+    (adjustRequests || []).forEach(req => {
+      if (
+        req.empCode === currentUser.empCode &&
+        (req.status === 'Đã phê duyệt' || req.status === 'Từ chối') &&
+        notified[req.id] !== req.status
+      ) {
+        notified[req.id] = req.status;
+        changed = true;
+        if (req.status === 'Đã phê duyệt') {
+          addToast(
+            'Quản lý đã duyệt chấm công',
+            `Yêu cầu chấm công dự phòng ngày ${req.date} lúc ${req.requestedTime} đã được Quản lý duyệt.`,
+            'emerald'
+          );
+        } else {
+          addToast(
+            'Quản lý đã từ chối chấm công',
+            `Yêu cầu chấm công dự phòng ngày ${req.date} lúc ${req.requestedTime} đã bị từ chối.`,
+            'rose'
+          );
+        }
+      }
+    });
+    if (changed) {
+      localStorage.setItem('lotushr_notified_adjust', JSON.stringify(notified));
+    }
+  }, [currentUser?.empCode, currentUser?.role, adjustRequests]);
 
   const login = (roleKey, customName = null, customInfo = null) => {
     const profile = ROLES[roleKey] || ROLES.employee;

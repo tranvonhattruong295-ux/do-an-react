@@ -1,10 +1,9 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useAuth } from '../context/AuthContext';
 import { MODULES } from '../config/modules';
 import { ROLES } from '../config/roles';
 
 import Header from '../components/layout/Header';
-import Sidebar from '../components/layout/Sidebar';
 import Footer from '../components/layout/Footer';
 import ProfileModal from '../components/modals/ProfileModal';
 import PasswordModal from '../components/modals/PasswordModal';
@@ -29,7 +28,6 @@ import Logs from '../components/modules/admin/Logs';
 
 export default function Workspace() {
   const { currentUser, activeModuleId, setActiveModuleId, login } = useAuth();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const activeModule = MODULES.find(m => m.id === activeModuleId) || MODULES[0];
   const isAllowed = currentUser && activeModule.roles.includes(currentUser.role);
@@ -74,8 +72,7 @@ export default function Workspace() {
       <div className="workspace__bg-blob workspace__bg-blob--blue"></div>
       <div className="workspace__bg-blob workspace__bg-blob--teal"></div>
 
-      <Header onToggleSidebar={() => setSidebarOpen(prev => !prev)} />
-      <Sidebar isOpen={sidebarOpen} onToggle={() => setSidebarOpen(prev => !prev)} />
+      <Header />
 
       <div className="workspace__body">
         <main className="workspace__main">

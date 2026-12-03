@@ -224,7 +224,6 @@ export default function Login() {
               <div className="auth-form__group">
                 <div className="auth-form__label-row">
                   <label className="auth-form__label" style={{ marginBottom: 0 }}>Mật khẩu</label>
-                  <span className="auth-form__label-hint">Mặc định: 123</span>
                 </div>
                 <div className="auth-form__input-wrap">
                   <span className="auth-form__input-icon">

@@ -24,15 +24,19 @@ export default function History({ logs }) {
                 )}
                 <div className="checkin-history__meta">
                   <div className="checkin-history__main-line">
-                    Ngày {log.date} • Giờ vào: <span className="checkin-history__time">{log.checkIn}</span>
+                    Ngày {log.date} • Vào: <span className="checkin-history__time">{log.checkIn}</span> • Ra: <span className="checkin-history__time">{log.checkOut || '--:--'}</span>
                   </div>
                   <div className="checkin-history__sub-line">{log.method} • {log.liveness}</div>
                 </div>
               </div>
               <span className={`checkin-history__status-pill ${
-                log.status.includes('Đúng') 
-                  ? 'checkin-history__status-pill--ontime' 
-                  : 'checkin-history__status-pill--late'
+                log.status.includes('chờ')
+                  ? 'checkin-history__status-pill--pending'
+                  : log.status.includes('Từ chối') || log.status.includes('từ chối')
+                    ? 'checkin-history__status-pill--rejected'
+                    : log.status.includes('Đúng') || log.status.includes('duyệt')
+                      ? 'checkin-history__status-pill--ontime'
+                      : 'checkin-history__status-pill--late'
               }`}>
                 {log.status}
               </span>

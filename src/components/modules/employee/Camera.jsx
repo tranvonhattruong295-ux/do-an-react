@@ -1,9 +1,14 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useAuth } from '../../../context/AuthContext';
-import { enrollFaceProfile, recordFaceCheckin, compareFaceForCheckin } from '../../../services/apiService';
+import { enrollFaceProfile, recordFaceCheckin, compareFaceForCheckin, createRequest } from '../../../services/apiService';
 
-export default function Camera({ onCheckinSuccess }) {
-  const { currentUser, employees, setEmployees, addToast } = useAuth();
+export default function Camera({ onCheckinSuccess, todayLog }) {
+  const { currentUser, employees, setEmployees, setAdjustRequests, addToast } = useAuth();
+
+  const hasCheckedInToday = Boolean(todayLog && todayLog.checkIn && todayLog.checkIn !== '--:--');
+  const hasCheckedOutToday = Boolean(todayLog && todayLog.checkOut && todayLog.checkOut !== '--:--');
+  const isCompletedToday = hasCheckedInToday && hasCheckedOutToday;
+  const currentPunchType = hasCheckedInToday ? 'CHECK_OUT' : 'CHECK_IN';
 
   const [activeTab, setActiveTab] = useState('scan');
   const [isCameraOn, setIsCameraOn] = useState(false);
@@ -13,6 +18,15 @@ export default function Camera({ onCheckinSuccess }) {
   const [cameraError, setCameraError] = useState('');
   const [devices, setDevices] = useState([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState('');
+
+  const [showBackupModal, setShowBackupModal] = useState(false);
+  const [backupExactDateTime, setBackupExactDateTime] = useState('');
+  const [backupExactTimeStr, setBackupExactTimeStr] = useState('');
+  const [backupExactDateStr, setBackupExactDateStr] = useState('');
+  const [backupReason, setBackupReason] = useState('Không quét được khuôn mặt tại camera');
+  const [backupFileName, setBackupFileName] = useState('');
+  const [backupPhotoBase64, setBackupPhotoBase64] = useState('');
+  const [isSubmittingBackup, setIsSubmittingBackup] = useState(false);
 
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
@@ -85,6 +99,87 @@ export default function Camera({ onCheckinSuccess }) {
     setSelectedDeviceId(newId);
     if (isCameraOn) {
       startCamera(newId);
+    }
+  };
+
+  const openBackupModal = () => {
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const isoLocal = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+    setBackupExactDateTime(isoLocal);
+    setBackupExactTimeStr(now.toLocaleTimeString('vi-VN', { hour12: false }));
+    setBackupExactDateStr(now.toLocaleDateString('vi-VN'));
+    setBackupReason('Không quét được khuôn mặt tại camera');
+    setBackupFileName('');
+    setBackupPhotoBase64('');
+    setShowBackupModal(true);
+  };
+
+  const handleBackupFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setBackupFileName(file.name);
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setBackupPhotoBase64(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSubmitBackup = async (e) => {
+    e.preventDefault();
+    if (!loggedInEmpCode) {
+      addToast('Chưa đăng nhập', 'Vui lòng đăng nhập để gửi chấm công dự phòng.', 'rose');
+      return;
+    }
+    if (!backupPhotoBase64) {
+      addToast('Thiếu ảnh minh chứng', 'Vui lòng đính kèm ảnh chụp có mặt tại nơi làm việc.', 'amber');
+      return;
+    }
+    if (!backupReason.trim()) {
+      addToast('Thiếu lý do', 'Vui lòng nhập lý do chấm công dự phòng.', 'amber');
+      return;
+    }
+
+    setIsSubmittingBackup(true);
+    const companyCode = currentUser?.companyCode || 'CT1';
+    try {
+      const created = await createRequest({
+        empCode: loggedInEmpCode,
+        companyCode,
+        requestType: 'GIAI_TRINH',
+        startTime: backupExactDateTime,
+        endTime: backupExactDateTime,
+        reason: backupReason.trim(),
+        attachmentBase64: backupPhotoBase64
+      });
+
+      setAdjustRequests(prev => [
+        {
+          id: created.id,
+          empCode: created.empCode,
+          empName: created.empName,
+          dept: created.dept,
+          date: backupExactDateStr,
+          requestedTime: backupExactTimeStr,
+          reason: created.reason,
+          attachmentUrl: created.attachmentUrl || backupPhotoBase64,
+          approverNote: '',
+          status: created.status || 'Chờ Quản lý duyệt'
+        },
+        ...prev
+      ]);
+      setIsSubmittingBackup(false);
+      setShowBackupModal(false);
+      addToast('Đã gửi chấm công dự phòng', 'Yêu cầu của bạn đang chờ Quản lý phê duyệt.', 'amber');
+    } catch (err) {
+      setIsSubmittingBackup(false);
+      const msg = err?.message === 'Failed to fetch'
+        ? 'Không kết nối được tới máy chủ để gửi chấm công dự phòng.'
+        : (err?.message || 'Không thể gửi yêu cầu chấm công dự phòng.');
+      addToast('Gửi thất bại', msg, 'rose');
     }
   };
 
@@ -188,6 +283,11 @@ export default function Camera({ onCheckinSuccess }) {
       return;
     }
 
+    if (isCompletedToday) {
+      addToast('Đã hoàn tất hôm nay', 'Bạn đã chấm công Vào ca và Ra ca hôm nay rồi.', 'emerald');
+      return;
+    }
+
     setIsScanning(true);
     setScanResult(null);
 
@@ -235,53 +335,52 @@ export default function Camera({ onCheckinSuccess }) {
       }
 
       const similarity = result.similarity?.toFixed(1) ?? '95.0';
-      const now = new Date();
-      const timeStr = now.toLocaleTimeString('vi-VN');
-      const dateStr = now.toLocaleDateString('vi-VN');
-      const isLate = now.getHours() > 8 || (now.getHours() === 8 && now.getMinutes() > 15);
+      const savedLog = await recordFaceCheckin({
+        empCode,
+        companyCode,
+        stationCode: 'KIOSK_SANH_A',
+        punchType: currentPunchType,
+        similarity: Number(similarity),
+        livenessScore: 99.0,
+        snapshotUrl: liveSnapshot
+      });
 
-      const newLog = {
-        empCode: empCode,
-        empName: result.empName || (matchedEmp?.name ?? empCode),
-        dept: matchedEmp?.dept ?? '',
-        date: dateStr,
-        checkIn: timeStr,
-        checkOut: '--:--',
-        method: 'Khuôn mặt (Đối chiếu 1:1)',
+      const formattedLog = {
+        date: savedLog.date,
+        empCode: savedLog.empCode,
+        empName: savedLog.empName || result.empName || (matchedEmp?.name ?? empCode),
+        dept: savedLog.dept || matchedEmp?.dept || '',
+        checkIn: savedLog.checkIn,
+        checkOut: savedLog.checkOut,
+        method: 'Khuôn mặt AI',
         liveness: `Khớp ${similarity}% • Đạt`,
-        status: isLate ? 'Đi muộn' : 'Đúng giờ',
+        status: savedLog.status,
         snapshot: liveSnapshot
       };
 
       if (onCheckinSuccess) {
-        onCheckinSuccess(newLog);
+        onCheckinSuccess(formattedLog);
       }
-
-      recordFaceCheckin({
-        empCode,
-        companyCode,
-        stationCode: 'KIOSK_SANH_A',
-        punchType: 'CHECK_IN',
-        similarity: Number(similarity),
-        livenessScore: 99.0,
-        snapshotUrl: liveSnapshot
-      }).catch(() => {});
 
       setIsScanning(false);
       setScanResult({
         type: 'match_success',
-        empName: result.empName || (matchedEmp?.name ?? empCode),
+        empName: formattedLog.empName,
         empCode: empCode,
-        dept: matchedEmp?.dept ?? '',
+        dept: formattedLog.dept,
         title: matchedEmp?.title ?? '',
         registeredPhoto: result.registeredPhotoUrl || (matchedEmp?.faceSnapshot ?? null),
         livePhoto: liveSnapshot,
         similarity,
-        time: timeStr,
-        status: isLate ? 'Đi muộn' : 'Đúng giờ'
+        time: currentPunchType === 'CHECK_OUT' ? formattedLog.checkOut : formattedLog.checkIn,
+        status: currentPunchType === 'CHECK_OUT' ? 'Đã Ra ca' : formattedLog.status
       });
 
-      addToast('Chấm công thành công', `Chào mừng ${result.empName || empCode}! Độ khớp: ${similarity}%.`, 'emerald');
+      addToast(
+        currentPunchType === 'CHECK_OUT' ? 'Chấm công Ra ca thành công' : 'Chấm công Vào ca thành công',
+        `Chào ${formattedLog.empName}! Độ khớp: ${similarity}%.`,
+        'emerald'
+      );
     } catch (err) {
       setIsScanning(false);
       let errMsg = 'Lỗi trong quá trình đối chiếu khuôn mặt. Vui lòng thử lại.';
@@ -523,15 +622,31 @@ export default function Camera({ onCheckinSuccess }) {
       <div className="scanner__controls">
         <div className="scanner__controls-group">
           {activeTab === 'scan' ? (
-            <button
-              type="button"
-              disabled={isScanning || !isCameraOn}
-              onClick={handleScanAttendance}
-              className="scanner__btn-primary"
-            >
-              <i className="fa-solid fa-expand"></i>
-              <span>Quét Chấm Công Khuôn Mặt</span>
-            </button>
+            <>
+              <button
+                type="button"
+                disabled={isScanning || !isCameraOn || isCompletedToday}
+                onClick={handleScanAttendance}
+                className="scanner__btn-primary"
+              >
+                <i className="fa-solid fa-expand"></i>
+                <span>
+                  {isCompletedToday
+                    ? 'Đã hoàn tất Vào & Ra ca hôm nay'
+                    : hasCheckedInToday
+                      ? 'Quét Chấm Công Ra Ca'
+                      : 'Quét Chấm Công Vào Ca'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={openBackupModal}
+                className="scanner__btn-backup"
+              >
+                <i className="fa-solid fa-file-circle-plus"></i>
+                <span>Chấm công dự phòng</span>
+              </button>
+            </>
           ) : (
             <button
               type="button"
@@ -556,6 +671,94 @@ export default function Camera({ onCheckinSuccess }) {
           </button>
         )}
       </div>
+
+      {showBackupModal && (
+        <div className="backup-modal__overlay">
+          <div className="backup-modal__card">
+            <div className="backup-modal__header">
+              <h4 className="backup-modal__title">
+                <i className="fa-solid fa-clipboard-check"></i>
+                <span>Chấm Công Dự Phòng</span>
+              </h4>
+              <button
+                type="button"
+                onClick={() => setShowBackupModal(false)}
+                className="backup-modal__close"
+              >
+                <i className="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitBackup} className="backup-modal__form">
+              <div className="backup-modal__info-grid">
+                <div className="backup-modal__info-item">
+                  <span className="backup-modal__info-label">Nhân viên</span>
+                  <strong className="backup-modal__info-value">{loggedInEmp?.name || currentUser?.userName}</strong>
+                </div>
+                <div className="backup-modal__info-item">
+                  <span className="backup-modal__info-label">Mã nhân viên</span>
+                  <strong className="backup-modal__info-value">{loggedInEmpCode}</strong>
+                </div>
+                <div className="backup-modal__info-item">
+                  <span className="backup-modal__info-label">Phòng ban</span>
+                  <strong className="backup-modal__info-value">{loggedInEmp?.dept || currentUser?.dept}</strong>
+                </div>
+                <div className="backup-modal__info-item">
+                  <span className="backup-modal__info-label">Thời gian ghi nhận</span>
+                  <strong className="backup-modal__info-time">{backupExactTimeStr} • {backupExactDateStr}</strong>
+                </div>
+              </div>
+
+              <div className="backup-modal__field">
+                <label className="backup-modal__label">Ảnh chụp có mặt tại nơi làm việc</label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleBackupFileChange}
+                  className="backup-modal__file-input"
+                  required
+                />
+                {backupFileName && (
+                  <div className="backup-modal__file-name">Đã chọn: {backupFileName}</div>
+                )}
+                {backupPhotoBase64 && (
+                  <img src={backupPhotoBase64} alt="Ảnh nơi làm việc" className="backup-modal__preview" />
+                )}
+              </div>
+
+              <div className="backup-modal__field">
+                <label className="backup-modal__label">Lý do chấm công dự phòng</label>
+                <textarea
+                  rows="3"
+                  value={backupReason}
+                  onChange={(e) => setBackupReason(e.target.value)}
+                  className="backup-modal__textarea"
+                  placeholder="Nhập lý do không thể quét khuôn mặt..."
+                  required
+                />
+              </div>
+
+              <div className="backup-modal__actions">
+                <button
+                  type="button"
+                  onClick={() => setShowBackupModal(false)}
+                  className="backup-modal__btn-cancel"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmittingBackup}
+                  className="backup-modal__btn-submit"
+                >
+                  <i className="fa-solid fa-paper-plane"></i>
+                  <span>{isSubmittingBackup ? 'Đang gửi...' : 'Gửi Quản lý duyệt'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

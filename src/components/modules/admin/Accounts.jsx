@@ -66,7 +66,7 @@ export default function Accounts() {
                   {e.code === 'AD001' ? (
                     <span className="admin-accounts__crown-badge">
                       <i className="fa-solid fa-crown admin-accounts__crown-icon"></i>
-                      <span>4. Quản trị viên Tối cao (Duy nhất)</span>
+                      <span>4. Quản trị viên</span>
                     </span>
                   ) : (
                     <select 

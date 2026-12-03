@@ -3,10 +3,14 @@ import { useAuth } from '../../context/AuthContext';
 import { MODULES } from '../../config/modules';
 
 export default function Sidebar({ isOpen, onToggle }) {
-  const { currentUser, activeModuleId, navigateModule, employees } = useAuth();
+  const { currentUser, activeModuleId, navigateModule, employees, adjustRequests } = useAuth();
 
   const pendingHRCount = currentUser?.role === 'hr'
     ? (employees || []).filter(e => e.accountStatus === 'Chờ duyệt').length 
+    : 0;
+
+  const pendingManagerAdjustCount = currentUser?.role === 'manager'
+    ? (adjustRequests || []).filter(r => r.status === 'Chờ Quản lý duyệt').length
     : 0;
 
   const groupedModules = {};
@@ -33,7 +37,10 @@ export default function Sidebar({ isOpen, onToggle }) {
                 const statusClass = isActive 
                   ? 'sidebar__item--active' 
                   : (isAllowed ? '' : 'sidebar__item--locked');
-                const hasPendingBadge = m.id === 'hr-profiles-depts' && pendingHRCount > 0;
+                const hasPendingBadge =
+                  (m.id === 'hr-profiles-depts' && pendingHRCount > 0) ||
+                  (m.id === 'mgr-approve-adjust' && pendingManagerAdjustCount > 0);
+                const pendingBadgeCount = m.id === 'hr-profiles-depts' ? pendingHRCount : pendingManagerAdjustCount;
 
                 return (
                   <button
@@ -46,7 +53,7 @@ export default function Sidebar({ isOpen, onToggle }) {
                     <span className="sidebar__item-label">{m.title}</span>
                     {hasPendingBadge && (
                       <span className="ml-auto px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500 text-white animate-pulse shadow-sm">
-                        {pendingHRCount} chờ
+                        {pendingBadgeCount} chờ
                       </span>
                     )}
                     {isAllowed ? (

@@ -3,9 +3,10 @@ import Logo from '../common/Logo';
 import Clock from '../common/Clock';
 import UserMenu from './UserMenu';
 import { useAuth } from '../../context/AuthContext';
+import { MODULES } from '../../config/modules';
 
-export default function Header({ onToggleSidebar }) {
-  const { currentUser } = useAuth();
+export default function Header() {
+  const { currentUser, activeModuleId, navigateModule, employees, adjustRequests } = useAuth();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const containerRef = useRef(null);
 
@@ -19,20 +20,47 @@ export default function Header({ onToggleSidebar }) {
     return () => document.removeEventListener('click', handleClickOutside);
   }, []);
 
+  const roleModules = currentUser
+    ? MODULES.filter(m => m.roles.includes(currentUser.role))
+    : [];
+
+  const pendingHRCount = currentUser?.role === 'hr'
+    ? (employees || []).filter(e => e.accountStatus === 'Chờ duyệt').length
+    : 0;
+
+  const pendingManagerAdjustCount = currentUser?.role === 'manager'
+    ? (adjustRequests || []).filter(r => r.status === 'Chờ Quản lý duyệt').length
+    : 0;
+
   return (
     <header className="header">
       <div className="header__left">
-        <button 
-          type="button" 
-          onClick={onToggleSidebar}
-          className="header__toggle-btn" 
-          title="Thu gọn / Mở rộng Menu"
-        >
-          <i className="fa-solid fa-bars"></i>
-        </button>
-
         <Logo to="/" subtitle="Trang chủ" />
       </div>
+
+      <nav className="header__nav">
+        {roleModules.map(m => {
+          const isActive = activeModuleId === m.id;
+          const badgeCount = m.id === 'hr-profiles-depts'
+            ? pendingHRCount
+            : (m.id === 'mgr-approve-adjust' ? pendingManagerAdjustCount : 0);
+
+          return (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => navigateModule(m.id)}
+              className={`header__nav-btn ${isActive ? 'header__nav-btn--active' : ''}`}
+            >
+              <i className={`fa-solid ${m.icon} header__nav-icon`}></i>
+              <span className="header__nav-label">{m.title}</span>
+              {badgeCount > 0 && (
+                <span className="header__nav-badge">{badgeCount} chờ</span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
 
       <div className="header__right">
         <div className="header__clock-wrapper">
@@ -41,8 +69,8 @@ export default function Header({ onToggleSidebar }) {
 
         {currentUser && (
           <div className="header__user-dropdown" ref={containerRef}>
-            <button 
-              type="button" 
+            <button
+              type="button"
               onClick={() => setDropdownOpen(prev => !prev)}
               className="header__user-trigger"
             >

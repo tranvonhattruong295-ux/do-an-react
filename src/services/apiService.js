@@ -51,6 +51,20 @@ export function fetchRequests(companyCode = 'CT1') {
   return requestJson(`/requests?companyCode=${encodeURIComponent(companyCode)}`);
 }
 
+export function createRequest(payload) {
+  return requestJson('/requests', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+}
+
+export function approveRequest(requestId, payload, companyCode = 'CT1') {
+  return requestJson(`/requests/${encodeURIComponent(requestId)}/approve?companyCode=${encodeURIComponent(companyCode)}`, {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+}
+
 export function compareFaceForCheckin(payload) {
   return requestJson('/face/compare', {
     method: 'POST',
